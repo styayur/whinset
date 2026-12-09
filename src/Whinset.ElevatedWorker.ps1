@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 param(
     [Parameter(Mandatory)][string]$PlanPath,
     [Parameter(Mandatory)][string]$PlanHash,

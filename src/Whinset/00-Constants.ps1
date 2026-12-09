@@ -1,8 +1,8 @@
-$script:WhinsetVersion = '2.0.0-rc.2'
-$script:WhinsetSchemaVersion = 2
+﻿$script:WhinsetVersion = '2.5.3'
+$script:WhinsetSchemaVersion = 3
 $script:WhinsetStateSchemaVersion = 1
-$script:WhinsetAllowedCommands = @('help','plan','apply','status','doctor','resolve','recover','install-cli','version')
-$script:WhinsetAllowedGroups = @('Core','Developer','AI','Engineering','Personal')
+$script:WhinsetAllowedCommands = @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration')
+$script:WhinsetAllowedGroups = @('Core','Developer','AI','Engineering','Personal','Optional','Foundation')
 $script:WhinsetExitCodes = [ordered]@{
     Success          = 0
     OperationFailed  = 1
@@ -12,4 +12,4 @@ $script:WhinsetExitCodes = [ordered]@{
     Unhealthy        = 5
     RebootRequired   = 3010
 }
-$script:WhinsetPublicProfileNames = @('Minimal','Developer','AI','Engineering','Full')
+$script:WhinsetPublicProfileNames = @('Custom','Minimal','Developer','AI','Engineering','Full','Foundation')

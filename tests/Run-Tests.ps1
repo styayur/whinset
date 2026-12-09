@@ -54,7 +54,8 @@ try {
         $path = Join-Path $testRoot 'must-not-exist'
         $plan = & (Join-Path $root 'SetupNewPC_Optimized.ps1') -Profile Minimal -WhatIf -StateDirectory $path
         Assert ($LASTEXITCODE -eq 0)
-        Assert ($plan.Packages.Count -eq 5)
+        Assert ($plan.Packages.Count -eq 2)
+        Assert ($plan.Packages.Key -contains 'Notepad3' -and $plan.Packages.Key -contains 'SevenZip')
         Assert (-not $plan.WSL -and -not $plan.Docker -and -not $plan.WinUtil)
         Assert (-not (Test-Path -LiteralPath $path))
     }
@@ -66,7 +67,7 @@ try {
             Assert ($plan.Packages.Source -notcontains 'msstore')
         }
         $plan = & (Join-Path $root 'Install-Applications.WithConfirmation.ps1') -WhatIf -Profile Minimal
-        Assert ($LASTEXITCODE -eq 0 -and $plan.Packages.Count -eq 5)
+        Assert ($LASTEXITCODE -eq 0 -and $plan.Packages.Count -eq 2)
     }
     Test 'Invalid options and missing agreement return exit 2 without state creation' {
         $path = Join-Path $testRoot 'not-created'
@@ -92,11 +93,87 @@ try {
             Set-Content -LiteralPath $file -Value $json -Encoding UTF8
             Assert-Throws { Read-PackageCatalog $file }
         }
-        @{SchemaVersion=1;Packages=@($script:Catalog[0],$script:Catalog[0])} | ConvertTo-Json -Depth 6 | Set-Content $file
+        # Keep these schema-1 duplicate/Docker cases independent of schema-2
+        # optional metadata added to the bundled catalog in 2.5.0.
+        $legacyPackage = $script:Catalog[0] | Select-Object -Property * -ExcludeProperty Deployment
+        @{SchemaVersion=1;Packages=@($legacyPackage,$legacyPackage)} | ConvertTo-Json -Depth 6 | Set-Content $file
         Assert-Throws { Read-PackageCatalog $file } '*Duplicate*'
-        $script:Catalog[0].Id = 'Docker.DockerDesktop'
-        @{SchemaVersion=1;Packages=@($script:Catalog[0])} | ConvertTo-Json -Depth 6 | Set-Content $file
+        $legacyPackage.Id = 'Docker.DockerDesktop'
+        @{SchemaVersion=1;Packages=@($legacyPackage)} | ConvertTo-Json -Depth 6 | Set-Content $file
         Assert-Throws { Read-PackageCatalog $file } '*EnableDocker*'
+    }
+    Test 'Standalone legacy catalog reader validates schema-2 rules and emits only installable packages' {
+        $source = Get-Content -LiteralPath (Join-Path $root 'config/packages.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $packages = @(Read-PackageCatalog -Path (Join-Path $root 'config/packages.json'))
+        Assert ($packages.Count -eq $source.Packages.Count)
+        Assert ('Geek' -notin $packages.Key)
+        foreach ($item in $packages) { Assert ([bool]$item.Id) }
+        $notepad = @($packages | Where-Object Key -eq 'Notepad3')[0]
+        Assert ($notepad.Deployment.LocationRole -eq 'Apps')
+        Assert ($notepad.Deployment.Executable -eq 'Notepad3.exe')
+        Assert ($notepad.Deployment.Discovery.Files -contains 'Notepad3.exe')
+    }
+    Test 'Legacy schema-2 catalogs still load without optional deployment metadata' {
+        $catalog = Get-Content -LiteralPath (Join-Path $root 'config/packages.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($item in $catalog.Packages) { $item.PSObject.Properties.Remove('Deployment') }
+        $catalog.PSObject.Properties.Remove('ExistingApplications')
+        $file = Join-Path $testRoot 'schema2-before-deployment.json'
+        $catalog | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $file -Encoding UTF8
+        $packages = @(Read-PackageCatalog -Path $file)
+        Assert ($packages.Count -eq $catalog.Packages.Count)
+        Assert (-not $packages[0].PSObject.Properties['Deployment'])
+    }
+    Test 'Schema-1 behavior remains unchanged and rejects schema-2 deployment extensions' {
+        $package = [pscustomobject]@{Key='Fixture';Name='Fixture';Id='Fixture.App';Source='winget';Stage='WindowsBase';Category='Core';Groups=@('Core')}
+        $catalog = [pscustomobject]@{SchemaVersion=1;Packages=@($package)}
+        $file = Join-Path $testRoot 'schema1.json'
+        $catalog | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $file -Encoding UTF8
+        Assert (@(Read-PackageCatalog -Path $file).Count -eq 1)
+        $package | Add-Member -NotePropertyName Deployment -NotePropertyValue ([pscustomobject]@{LocationRole='Native';Subdirectory='';Executable='';Discovery=$null})
+        $catalog | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $file -Encoding UTF8
+        Assert-Throws { Read-PackageCatalog -Path $file } '*Unknown package field: Deployment*'
+        $package.PSObject.Properties.Remove('Deployment')
+        $catalog | Add-Member -NotePropertyName ExistingApplications -NotePropertyValue @()
+        $catalog | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $file -Encoding UTF8
+        Assert-Throws { Read-PackageCatalog -Path $file } '*Unknown config property: ExistingApplications*'
+    }
+    Test 'Legacy reader rejects unknown fields and malformed optional deployment rules' {
+        $source = Get-Content -LiteralPath (Join-Path $root 'config/packages.json') -Raw -Encoding UTF8
+        $file = Join-Path $testRoot 'invalid-deployment.json'
+        foreach ($change in @(
+            { param($c) $c | Add-Member -NotePropertyName Unrecognized -NotePropertyValue $true },
+            { param($c) $c.Packages[0] | Add-Member -NotePropertyName Unrecognized -NotePropertyValue $true },
+            { param($c) $c.Packages[0].Deployment | Add-Member -NotePropertyName Command -NotePropertyValue 'cmd.exe' },
+            { param($c) $c.Packages[0].Deployment.PSObject.Properties.Remove('Executable') },
+            { param($c) $c.Packages[0].Deployment.Subdirectory='..\user' },
+            { param($c) $c.Packages[0].Deployment.Executable='..\cmd.exe' },
+            { param($c) $c.Packages[0].Deployment.Discovery | Add-Member -NotePropertyName Command -NotePropertyValue 'cmd.exe' },
+            { param($c) $c.Packages[0].Deployment.Discovery.Registry='[' }
+        )) {
+            $catalog = $source | ConvertFrom-Json
+            & $change $catalog
+            $catalog | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $file -Encoding UTF8
+            Assert-Throws { Read-PackageCatalog -Path $file }
+        }
+    }
+    Test 'Legacy reader strictly validates observation-only entries without turning them into installers' {
+        $source = Get-Content -LiteralPath (Join-Path $root 'config/packages.json') -Raw -Encoding UTF8
+        $file = Join-Path $testRoot 'invalid-observations.json'
+        foreach ($change in @(
+            { param($c) $c.ExistingApplications='bad' },
+            { param($c) $c.ExistingApplications=@($null) },
+            { param($c) $c.ExistingApplications[0].PSObject.Properties.Remove('Deployment') },
+            { param($c) $c.ExistingApplications[0] | Add-Member -NotePropertyName Source -NotePropertyValue 'winget' },
+            { param($c) $c.ExistingApplications[0].Key=$c.Packages[0].Key.ToUpperInvariant() },
+            { param($c) $c.ExistingApplications=@($c.ExistingApplications[0],$c.ExistingApplications[0]) },
+            { param($c) $c.ExistingApplications[0].Deployment.Discovery.Registry='[' },
+            { param($c) $d=$c.ExistingApplications[0].Deployment;$d.LocationRole='Apps';$d.Subdirectory='Geek';$d.Executable='geek.exe' }
+        )) {
+            $catalog = $source | ConvertFrom-Json
+            & $change $catalog
+            $catalog | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $file -Encoding UTF8
+            Assert-Throws { Read-PackageCatalog -Path $file }
+        }
     }
     Test 'Configuration hash changes when package or options change' {
         Assert ((Get-ConfigurationHash @{WSL=$false}) -ne (Get-ConfigurationHash @{WSL=$true}))
@@ -314,7 +391,7 @@ try {
 } finally {
     # Only this suite's explicit, resolved temporary directory is removed.
     $resolved = [IO.Path]::GetFullPath($testRoot)
-    $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+    $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)) + [IO.Path]::DirectorySeparatorChar
     if ($resolved.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -like 'SetupNewPC-tests-*') {
         Remove-Item -LiteralPath $resolved -Recurse -Force
     }

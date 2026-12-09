@@ -1,35 +1,37 @@
 {
   "SchemaVersion": 2,
-  "CatalogVersion": "2026.11.06",
+  "CatalogVersion": "2.5.3",
   "Profiles": {
+    "custom": {
+      "Groups": [],
+      "Description": "An empty starting point; install only explicitly selected packages and groups."
+    },
     "minimal": {
       "Groups": [
         "Core"
       ],
-      "Description": "Core Windows setup essentials."
+      "Description": "Notepad3 and 7-Zip only; no developer runtime or replacement shell is required."
     },
     "developer": {
       "Groups": [
         "Core",
         "Developer"
       ],
-      "Description": "Core plus everyday developer tools."
+      "Description": "Minimal plus independently selectable Git, GitHub CLI, fnm, uv, PowerShell 7 and Windows Terminal."
     },
     "ai": {
       "Groups": [
         "Core",
-        "Developer",
         "AI"
       ],
-      "Description": "Developer tools plus AI applications and CLIs."
+      "Description": "Minimal plus AI applications and CLIs, without the Developer group."
     },
     "engineering": {
       "Groups": [
         "Core",
-        "Developer",
         "Engineering"
       ],
-      "Description": "Developer tools plus engineering and scientific software."
+      "Description": "Minimal plus explicitly selected engineering and scientific tools, without the Developer group."
     },
     "full": {
       "Groups": [
@@ -37,9 +39,17 @@
         "Developer",
         "AI",
         "Engineering",
-        "Personal"
+        "Personal",
+        "Optional",
+        "Foundation"
       ],
-      "Description": "Every catalog group, including personal preferences."
+      "Description": "Every catalog group, including optional candidates; select this profile explicitly."
+    },
+    "foundation": {
+      "Groups": [
+        "Foundation"
+      ],
+      "Description": "Independent desktop identity, proxy and PowerShell capabilities. WUTNet is available through the foundation command only."
     }
   },
   "Groups": [
@@ -47,7 +57,9 @@
     "Developer",
     "AI",
     "Engineering",
-    "Personal"
+    "Personal",
+    "Optional",
+    "Foundation"
   ],
   "Packages": [
     {
@@ -62,7 +74,8 @@
       "Stage": "WindowsBase",
       "Category": "Personal",
       "Groups": [
-        "Personal"
+        "Personal",
+        "Foundation"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -73,6 +86,19 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id ClashVergeRev.ClashVergeRev --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": {
+          "Files": [
+            "clash-verge.exe",
+            "Clash Verge.exe"
+          ],
+          "Product": "^(Clash Verge(?: Rev)?|clash-verge(?:-rev)?)$",
+          "Registry": "^Clash Verge(?: Rev)?(?:\\s+\\d.*)?$"
+        }
       }
     },
     {
@@ -85,9 +111,10 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "WindowsBase",
-      "Category": "Core",
+      "Category": "Developer",
       "Groups": [
-        "Core"
+        "Developer",
+        "Foundation"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -98,6 +125,18 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Microsoft.PowerShell --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": {
+          "Files": [
+            "pwsh.exe"
+          ],
+          "Product": "^(PowerShell|PowerShell Core)$",
+          "Registry": "^PowerShell(?:\\s+7.*)?$"
+        }
       }
     },
     {
@@ -123,6 +162,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id HiBitSoftware.HiBitUninstaller --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -148,6 +193,19 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id 7zip.7zip --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "SevenZip",
+        "Executable": "7z.exe",
+        "Discovery": {
+          "Files": [
+            "7z.exe",
+            "7zFM.exe"
+          ],
+          "Product": "^7-Zip$",
+          "Registry": "^7-Zip(?:\\s+.*)?$"
+        }
       }
     },
     {
@@ -160,9 +218,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "WindowsBase",
-      "Category": "Core",
+      "Category": "Developer",
       "Groups": [
-        "Core"
+        "Developer"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -173,6 +231,18 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Git.Git --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "Git",
+        "Executable": "git.exe",
+        "Discovery": {
+          "Files": [
+            "git.exe"
+          ],
+          "Product": "^Git$",
+          "Registry": "^Git(?: version)?(?:\\s+\\d.*)?$"
+        }
       }
     },
     {
@@ -185,9 +255,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "WindowsBase",
-      "Category": "Core",
+      "Category": "Developer",
       "Groups": [
-        "Core"
+        "Developer"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -198,6 +268,18 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id GitHub.cli --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "GitHubCLI",
+        "Executable": "gh.exe",
+        "Discovery": {
+          "Files": [
+            "gh.exe"
+          ],
+          "Product": "^(GitHub CLI|GitHub Command Line Interface)$",
+          "Registry": "^GitHub CLI(?:\\s+\\d.*)?$"
+        }
       }
     },
     {
@@ -210,9 +292,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "WindowsBase",
-      "Category": "Core",
+      "Category": "Personal",
       "Groups": [
-        "Core"
+        "Personal"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -223,56 +305,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Google.Chrome --exact --source winget"
-      }
-    },
-    {
-      "Key": "Listary",
-      "Name": "Listary",
-      "Vendor": "Bopsoft",
-      "Id": "Bopsoft.Listary",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "WindowsBase",
-      "Category": "Personal",
-      "Groups": [
-        "Personal"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Bopsoft.Listary --exact --source winget"
-      }
-    },
-    {
-      "Key": "CCSwitch",
-      "Name": "CC Switch",
-      "Vendor": "farion1231",
-      "Id": "farion1231.CC-Switch",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "WindowsBase",
-      "Category": "Personal",
-      "Groups": [
-        "Personal"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id farion1231.CC-Switch --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -285,9 +323,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "WindowsBase",
-      "Category": "Personal",
+      "Category": "Core",
       "Groups": [
-        "Personal"
+        "Core"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -298,6 +336,18 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Rizonesoft.Notepad3 --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "Notepad3",
+        "Executable": "Notepad3.exe",
+        "Discovery": {
+          "Files": [
+            "Notepad3.exe"
+          ],
+          "Product": "^Notepad3$",
+          "Registry": "^Notepad3(?:\\s+.*)?$"
+        }
       }
     },
     {
@@ -323,6 +373,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id PixPin.PixPin --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -348,6 +404,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id LibreHardwareMonitor.LibreHardwareMonitor --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -373,6 +435,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id CrystalDewWorld.CrystalDiskInfo --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -398,6 +466,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id CrystalDewWorld.CrystalDiskMark --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -422,7 +496,13 @@
       "Recovery": {
         "Class": "manual",
         "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Microsoft.Sysinternals.Suite --exact --source winget"
+        "Instructions": "Remove D:\\apps\\SysinternalsSuite from the user PATH, then remove only that verified portable folder if no Sysinternals tools are running. This ZIP deployment is not uninstalled through WinGet."
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "SysinternalsSuite",
+        "Executable": "procexp64.exe",
+        "Discovery": null
       }
     },
     {
@@ -448,6 +528,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Microsoft.Sysinternals.ProcessExplorer --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -473,31 +559,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Valve.Steam --exact --source winget"
-      }
-    },
-    {
-      "Key": "Logseq",
-      "Name": "Logseq",
-      "Vendor": "Logseq",
-      "Id": "Logseq.Logseq",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "WindowsBase",
-      "Category": "Personal",
-      "Groups": [
-        "Personal"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Logseq.Logseq --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -523,6 +590,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Daum.PotPlayer --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -548,81 +621,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Alex313031.Thorium --exact --source winget"
-      }
-    },
-    {
-      "Key": "VSCode",
-      "Name": "Visual Studio Code",
-      "Vendor": "Microsoft",
-      "Id": "Microsoft.VisualStudioCode",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "Development",
-      "Category": "Developer",
-      "Groups": [
-        "Developer"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Microsoft.VisualStudioCode --exact --source winget"
-      }
-    },
-    {
-      "Key": "NodeJS",
-      "Name": "Node.js LTS",
-      "Vendor": "OpenJS Foundation",
-      "Id": "OpenJS.NodeJS.LTS",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "Development",
-      "Category": "Developer",
-      "Groups": [
-        "Developer"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id OpenJS.NodeJS.LTS --exact --source winget"
-      }
-    },
-    {
-      "Key": "SystemPython",
-      "Name": "System Python 3.13",
-      "Vendor": "Python Software Foundation",
-      "Id": "Python.Python.3.13",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "Development",
-      "Category": "Developer",
-      "Groups": [
-        "Developer"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Python.Python.3.13 --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -632,7 +636,7 @@
       "Id": "astral-sh.uv",
       "Source": "winget",
       "Architecture": "auto",
-      "Scope": "auto",
+      "Scope": "user",
       "VersionPolicy": "latest",
       "Stage": "Development",
       "Category": "Developer",
@@ -640,9 +644,7 @@
         "Developer"
       ],
       "Privilege": "elevated",
-      "Dependencies": [
-        "SystemPython"
-      ],
+      "Dependencies": [],
       "Conflicts": [],
       "ExpectedState": "installed",
       "Reboot": "possible",
@@ -650,6 +652,18 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id astral-sh.uv --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "uv",
+        "Executable": "uv.exe",
+        "Discovery": {
+          "Files": [
+            "uv.exe"
+          ],
+          "Product": "^uv$",
+          "Registry": "^uv(?:\\s+\\d.*)?$"
+        }
       }
     },
     {
@@ -662,9 +676,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "Development",
-      "Category": "Developer",
+      "Category": "Optional",
       "Groups": [
-        "Developer"
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -675,31 +689,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Postman.Postman --exact --source winget"
-      }
-    },
-    {
-      "Key": "DBeaver",
-      "Name": "DBeaver",
-      "Vendor": "DBeaver",
-      "Id": "DBeaver.DBeaver.Community",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "Development",
-      "Category": "Developer",
-      "Groups": [
-        "Developer"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id DBeaver.DBeaver.Community --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "Postman.exe",
+        "Discovery": null
       }
     },
     {
@@ -712,9 +707,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "Development",
-      "Category": "Developer",
+      "Category": "Optional",
       "Groups": [
-        "Developer"
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -724,7 +719,19 @@
       "Recovery": {
         "Class": "manual",
         "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Microsoft.OpenJDK.21 --exact --source winget"
+        "Instructions": "Restore JAVA_HOME and PATH from the recorded RecoveryData; remove only D:\\apps\\OpenJDK21 after verifying the target. The pre-existing C: JDK is not removed."
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "OpenJDK21",
+        "Executable": "java.exe",
+        "Discovery": {
+          "Files": [
+            "java.exe"
+          ],
+          "Product": "(?i)OpenJDK",
+          "Registry": "(?i).*OpenJDK.*21.*"
+        }
       }
     },
     {
@@ -737,9 +744,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "Development",
-      "Category": "Developer",
+      "Category": "Optional",
       "Groups": [
-        "Developer"
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -750,6 +757,18 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id GoLang.Go --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "Go",
+        "Executable": "go.exe",
+        "Discovery": {
+          "Files": [
+            "go.exe"
+          ],
+          "Product": "^(Go|Go Programming Language)$",
+          "Registry": "^Go Programming Language(?:\\s+.*)?$"
+        }
       }
     },
     {
@@ -762,9 +781,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "Development",
-      "Category": "Developer",
+      "Category": "Optional",
       "Groups": [
-        "Developer"
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -775,6 +794,18 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Rustlang.Rustup --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Tools",
+        "Subdirectory": "cargo",
+        "Executable": "rustup.exe",
+        "Discovery": {
+          "Files": [
+            "rustup.exe"
+          ],
+          "Product": "^rustup$",
+          "Registry": "^Rustup(?::\\s+.*|\\s+.*)?$"
+        }
       }
     },
     {
@@ -787,9 +818,9 @@
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "Development",
-      "Category": "Developer",
+      "Category": "Optional",
       "Groups": [
-        "Developer"
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -800,6 +831,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id BrechtSanders.WinLibs.POSIX.UCRT --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -825,6 +862,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id 9PLM9XGG6VKS --exact --source msstore"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -850,31 +893,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id OpenAI.Codex --exact --source winget"
-      }
-    },
-    {
-      "Key": "Anaconda",
-      "Name": "Anaconda",
-      "Vendor": "Anaconda",
-      "Id": "Anaconda.Anaconda3",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "Development",
-      "Category": "Engineering",
-      "Groups": [
-        "Engineering"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Anaconda.Anaconda3 --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -889,7 +913,8 @@
       "Stage": "Development",
       "Category": "Engineering",
       "Groups": [
-        "Engineering"
+        "Engineering",
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -900,6 +925,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id RProject.R --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -914,7 +945,8 @@
       "Stage": "Development",
       "Category": "Engineering",
       "Groups": [
-        "Engineering"
+        "Engineering",
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [
@@ -927,31 +959,12 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id Posit.RStudio --exact --source winget"
-      }
-    },
-    {
-      "Key": "KiCad",
-      "Name": "KiCad",
-      "Vendor": "KiCad",
-      "Id": "KiCad.KiCad",
-      "Source": "winget",
-      "Architecture": "auto",
-      "Scope": "auto",
-      "VersionPolicy": "latest",
-      "Stage": "Development",
-      "Category": "Engineering",
-      "Groups": [
-        "Engineering"
-      ],
-      "Privilege": "elevated",
-      "Dependencies": [],
-      "Conflicts": [],
-      "ExpectedState": "installed",
-      "Reboot": "possible",
-      "Recovery": {
-        "Class": "manual",
-        "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id KiCad.KiCad --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
@@ -966,7 +979,8 @@
       "Stage": "Development",
       "Category": "Engineering",
       "Groups": [
-        "Engineering"
+        "Engineering",
+        "Optional"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -977,21 +991,203 @@
         "Class": "manual",
         "AutomaticRollback": false,
         "Instructions": "Review Windows Settings or run: winget uninstall --id FreeCAD.FreeCAD --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
       }
     },
     {
-      "Key": "MobaXterm",
-      "Name": "MobaXterm",
-      "Vendor": "Mobatek",
-      "Id": "Mobatek.MobaXterm",
+      "Key": "WindowsTerminal",
+      "Name": "Windows Terminal",
+      "Vendor": "Microsoft",
+      "Id": "Microsoft.WindowsTerminal",
+      "Source": "winget",
+      "Architecture": "auto",
+      "Scope": "user",
+      "VersionPolicy": "latest",
+      "Stage": "WindowsBase",
+      "Category": "Developer",
+      "Groups": [
+        "Developer"
+      ],
+      "Privilege": "user",
+      "Dependencies": [],
+      "Conflicts": [],
+      "ExpectedState": "installed",
+      "Reboot": "possible",
+      "Recovery": {
+        "Class": "manual",
+        "AutomaticRollback": false,
+        "Instructions": "Review Windows Settings or run: winget uninstall --id Microsoft.WindowsTerminal --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
+      }
+    },
+    {
+      "Key": "fnm",
+      "Name": "fnm (Fast Node Manager)",
+      "Vendor": "Schniz",
+      "Id": "Schniz.fnm",
+      "Source": "winget",
+      "Architecture": "x64",
+      "Scope": "user",
+      "VersionPolicy": "latest",
+      "Stage": "Development",
+      "Category": "Developer",
+      "Groups": [
+        "Developer"
+      ],
+      "Privilege": "user",
+      "Dependencies": [],
+      "Conflicts": [],
+      "ExpectedState": "installed",
+      "Reboot": "never",
+      "Recovery": {
+        "Class": "manual",
+        "AutomaticRollback": false,
+        "Instructions": "Review Windows Settings or run: winget uninstall --id Schniz.fnm --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "fnm",
+        "Executable": "fnm.exe",
+        "Discovery": {
+          "Files": [
+            "fnm.exe"
+          ],
+          "Product": "^(fnm|Fast Node Manager)$",
+          "Registry": "^(fnm|Fast Node Manager)(?:\\s+\\d.*)?$"
+        }
+      }
+    },
+    {
+      "Key": "Zed",
+      "Name": "Zed",
+      "Vendor": "Zed Industries",
+      "Id": "ZedIndustries.Zed",
+      "Source": "winget",
+      "Architecture": "auto",
+      "Scope": "user",
+      "VersionPolicy": "latest",
+      "Stage": "Development",
+      "Category": "Optional",
+      "Groups": [
+        "Optional"
+      ],
+      "Privilege": "user",
+      "Dependencies": [],
+      "Conflicts": [],
+      "ExpectedState": "installed",
+      "Reboot": "possible",
+      "Recovery": {
+        "Class": "manual",
+        "AutomaticRollback": false,
+        "Instructions": "Review Windows Settings or run: winget uninstall --id ZedIndustries.Zed --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "Zed",
+        "Executable": "Zed.exe",
+        "Discovery": {
+          "Files": [
+            "Zed.exe"
+          ],
+          "Product": "^Zed$",
+          "Registry": "^Zed(?:\\s+\\d.*)?$"
+        }
+      }
+    },
+    {
+      "Key": "Miniforge",
+      "Name": "Miniforge3",
+      "Vendor": "conda-forge",
+      "Id": "CondaForge.Miniforge3",
+      "Source": "winget",
+      "Architecture": "auto",
+      "Scope": "user",
+      "VersionPolicy": "latest",
+      "Stage": "Development",
+      "Category": "Engineering",
+      "Groups": [
+        "Engineering",
+        "Optional"
+      ],
+      "Privilege": "user",
+      "Dependencies": [],
+      "Conflicts": [],
+      "ExpectedState": "installed",
+      "Reboot": "possible",
+      "Recovery": {
+        "Class": "manual",
+        "AutomaticRollback": false,
+        "Instructions": "Review Windows Settings or run: winget uninstall --id CondaForge.Miniforge3 --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Apps",
+        "Subdirectory": "Miniforge",
+        "Executable": "conda.exe",
+        "Discovery": {
+          "Files": [
+            "conda.exe"
+          ],
+          "Product": "^(conda|Miniforge3)$",
+          "Registry": "^Miniforge3(?:\\s+.*)?$"
+        }
+      }
+    },
+    {
+      "Key": "GitLFS",
+      "Name": "Git Large File Storage",
+      "Vendor": "GitHub",
+      "Id": "GitHub.GitLFS",
       "Source": "winget",
       "Architecture": "auto",
       "Scope": "auto",
       "VersionPolicy": "latest",
       "Stage": "Development",
-      "Category": "Engineering",
+      "Category": "Optional",
       "Groups": [
-        "Engineering"
+        "Optional"
+      ],
+      "Privilege": "elevated",
+      "Dependencies": [
+        "Git"
+      ],
+      "Conflicts": [],
+      "ExpectedState": "installed",
+      "Reboot": "possible",
+      "Recovery": {
+        "Class": "manual",
+        "AutomaticRollback": false,
+        "Instructions": "Review Windows Settings or run: winget uninstall --id GitHub.GitLFS --exact --source winget"
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": null
+      }
+    },
+    {
+      "Key": "Bitwarden",
+      "Name": "Bitwarden",
+      "Vendor": "Bitwarden",
+      "Id": "Bitwarden.Bitwarden",
+      "Source": "winget",
+      "Architecture": "auto",
+      "Scope": "auto",
+      "VersionPolicy": "latest",
+      "Stage": "WindowsBase",
+      "Category": "Foundation",
+      "Groups": [
+        "Foundation"
       ],
       "Privilege": "elevated",
       "Dependencies": [],
@@ -1001,7 +1197,36 @@
       "Recovery": {
         "Class": "manual",
         "AutomaticRollback": false,
-        "Instructions": "Review Windows Settings or run: winget uninstall --id Mobatek.MobaXterm --exact --source winget"
+        "Instructions": "Use Bitwarden native account recovery and Windows Settings; uninstall does not delete cloud vault."
+      },
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": {
+          "Files": [
+            "Bitwarden.exe"
+          ],
+          "Product": "^Bitwarden$",
+          "Registry": "^Bitwarden(?:\\s+\\d.*)?$"
+        }
+      }
+    }
+  ],
+  "ExistingApplications": [
+    {
+      "Key": "Geek",
+      "Deployment": {
+        "LocationRole": "Native",
+        "Subdirectory": "",
+        "Executable": "",
+        "Discovery": {
+          "Files": [
+            "geek.exe"
+          ],
+          "Product": "^Geek(?: Uninstaller)?$",
+          "Registry": "^Geek(?: Uninstaller)?(?:\\s+\\d.*)?$"
+        }
       }
     }
   ]

@@ -1,4 +1,4 @@
-function Show-WhinsetHelp {
+﻿function Show-WhinsetHelp {
     param([string]$Topic = '')
     $topicKey = $Topic.ToLowerInvariant()
     if (-not $topicKey) {
@@ -7,23 +7,34 @@ Whinset $($script:WhinsetVersion) - deterministic Windows 11 setup
 
 Usage:
   whinset plan   [-Profile <name>] [-Package <key-or-id>] [-Exclude <key-or-id>] [-Group <group>] [-Json]
-  whinset apply  [-Profile <name>] [-Package <key-or-id>] [-Exclude <key-or-id>] [-AcceptAgreements] [-Json]
+  whinset apply  [-Profile <name>] [-Package <key-or-id>] [-Exclude <key-or-id>] [-Json]
   whinset status [-RunId <id>] [-Json]
   whinset doctor [-Json]
   whinset resolve <query> [-Json]
   whinset recover [-RunId <id>] [-Retry] [-Json]
-  whinset install-cli
+  whinset install-cli [-SettingsPath config/genesis.json]
+  whinset genesis inspect|prepare|resume [-SettingsPath <json>] [-HandoffPath <json>] [-Json]
+  whinset migration plan -DataRoot D:\OldWhinset -SettingsPath config/genesis.json [-Json]
   whinset version
+  whinset foundation plan|apply|doctor [-Profile Foundation|WHUT|Custom] [-Package <key>] [-Json]
+  whinset foundation fetch -ArtifactDirectory <path> [-Offline] [-Package <key>]
+  whinset foundation repair
+  whinset update check|plan|apply [-Package <key>] [-Json]
 
 Core options:
-  -Profile Minimal|Developer|AI|Engineering|Full   Catalog profile (default Developer)
-  -Package <key-or-id>                               Exact stable key or exact Source:Id; repeatable
-  -Exclude <key-or-id>                               Exact package to exclude; repeatable
-  -Group <group>                                     Add Core, Developer, AI, Engineering or Personal
+  -Profile Custom|Minimal|Developer|AI|Engineering|Full|Foundation  Explicit profile; ordinary CLI defaults to config/genesis.json
+  -Package <key-or-id>                               Exact keys/Source:Id; PowerShell array or comma-separated
+  -Exclude <key-or-id>                               Exact keys to exclude; array or comma-separated
+  -Group <group>                                     Select Core, Developer, AI, Engineering, Personal, Optional or Foundation
   -IncludePersonal                                   Add the Personal group
   -SkipStoreApps                                     Exclude msstore packages
   -Stage Auto|WindowsBase|Development                Limit package stages (default Auto)
   -ConfigureEnvironment                              Add user/admin environment operations
+  -SettingsPath config/genesis.json                  Independent apps/data/cache/state roots; default desktop and CLI
+  -DataRoot D:\Whinset                               Explicit legacy single-root layout
+  -AllowSystemInstall                                Legacy only; normal SplitRoots uses native vendor locations where needed
+  -PythonVersion 3.15                                Stable Python branch for uv; project pins are preserved
+  -SkipCondaInit                                     Do not add conda initialization to PowerShell profiles
   -EnableWsl                                        Enable WSL prerequisites, runtime and Ubuntu
   -EnableDocker                                     Enable WSL and install Docker Desktop
   -DockerSmokeTest                                  Run docker hello-world after installation
@@ -31,9 +42,11 @@ Core options:
   -Help, -?                                          Show this help
 
 Examples:
-  whinset plan -Profile Developer
-  whinset plan -Profile Minimal -Exclude Chrome
-  whinset apply -Profile Minimal -AcceptAgreements
+  whinset plan -SettingsPath config/genesis.json
+  whinset genesis inspect -SettingsPath config/genesis.json
+  whinset plan -Package Notepad3 -DataRoot D:\Whinset
+  whinset plan -Package fnm,uv -DataRoot D:\Whinset -ConfigureEnvironment
+  whinset apply -Profile Minimal
   whinset resolve chrome
   whinset status
   whinset doctor
@@ -43,13 +56,17 @@ Run 'whinset help apply' or 'whinset help security' for details.
 "@
     }
     switch ($topicKey) {
-        'plan' { return "whinset plan`n`nBuilds and validates a deterministic execution plan without creating Whinset state or requesting UAC. WinGet inventory is read-only. Use -Offline to skip inventory." }
-        'apply' { return "whinset apply`n`nRebuilds the plan, executes user operations in the current user context, then performs every elevated operation in one elevated worker. Requires -AcceptAgreements. UAC is requested once only when elevated work remains. Exit 3010 means restart and then run 'whinset recover -Retry'." }
+        'plan' { return "whinset plan`n`nBuilds and validates a deterministic execution plan without creating installation run state or requesting UAC; a session log is saved. WinGet inventory is read-only. Use -Offline to skip inventory." }
+        'apply' { return "whinset apply`n`nRebuilds the plan, executes user operations in the current user context, then performs every elevated operation in one elevated worker. UAC is requested once only when elevated work remains. Exit 3010 means restart and then run 'whinset recover -Retry'." }
         'status' { return "whinset status [-RunId <id>]`n`nShows the latest or selected run, operation results, recovery state and read-only legacy SetupNewPC state." }
         'doctor' { return "whinset doctor`n`nRuns read-only environment checks for Windows 11, architecture, PowerShell, WinGet, sources, catalog, plan engine, state compatibility and restart state." }
         'resolve' { return "whinset resolve <query>`n`nShows package Keys, names, vendors, exact Source:Id identities, architecture, scope and privilege. Display names are never accepted as installation selectors." }
         'recover' { return "whinset recover [-RunId <id>] [-Retry]`n`nShows pending operations and recovery limits. -Retry uses the saved, reconstructed and hash-verified plan. If a restart is still required in the same boot, it returns 3010 instead of continuing." }
-        'security' { return "Privilege model`n`nAll package operations in this release candidate use the existing machine-wide scope behavior and are classified as elevated. User-specific environment operations run outside the elevated worker. The elevated worker accepts only an allowlisted serialized plan reconstructed from the installed catalog; it never executes arbitrary plan-provided PowerShell. UAC is requested through Windows Start-Process -Verb RunAs and is never bypassed. No automatic rollback is claimed." }
+        'foundation' { return "whinset foundation plan|apply|doctor|fetch|repair`nDefault Foundation: PowerShell7, ClashVerge, Bitwarden. -Profile WHUT adds WUTNet; -Package selects individual capabilities. Shares -SettingsPath/Storage with development; explicit -DataRoot keeps legacy layout. Fetch downloads pinned assets, never runs installers. -Offline accepts local pinned WUTNet only and verifies local rescue assets. Read README.md." }
+        'update' { return "whinset update check|plan|apply`nFoundation maintenance only. Default check inspects installed capabilities and reviewed pins. Apply executes the requested update; WUTNet can only move to a reviewed pin, PowerShell7 uses exact WinGet upgrade, Bitwarden/Clash retain native update. No subscription or password access." }
+        'genesis' { return "whinset genesis inspect|prepare|resume`nInspect is read-only. Prepare stages pinned, hash-verified material; it never executes it. Resume validates data-only handoff in the real desktop user and returns a fresh settings request. Use Start-Whinset.cmd to select and install. WinPE currently supports inspection only. No automatic resume task is created." }
+        'migration' { return "whinset migration plan -DataRoot D:\OldWhinset -SettingsPath config/genesis.json`nRead-only role mapping and historical state review. Existing software, projects, credentials and old authorization are never moved or imported automatically. Generate a fresh 2.5.3 plan after review." }
+        'security' { return "Privilege model`n`nPackage privilege and scope are explicit catalog fields. User configuration remains in the original account; elevated installers run in one validated worker. uv installation joins that batch because its actual installer can require the VC++ system runtime. The worker reconstructs an allowlisted plan from the local catalog, validates identity/storage paths and never executes arbitrary plan-provided PowerShell. Normal same-user UAC is required and never bypassed. No automatic rollback is claimed." }
         default { throw "Unknown help topic: $Topic" }
     }
 }

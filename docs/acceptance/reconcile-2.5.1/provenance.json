@@ -1,0 +1,53 @@
+{
+  "Release": "v2.5.1",
+  "BaselineRelease": "v2.5.0",
+  "BaselineArchiveSha256": "53332572c8ab719b0da1821853744a35070c6afc3b564a78d29969227b3343ea",
+  "OriginalRunnerIdenticalIn243And250": true,
+  "OriginalDiscoveryFunctionIdenticalIn243And250": true,
+  "NativeWindowsAcceptance": "NOT RUN",
+  "Note": "Negative controls intentionally execute old code. The user Windows logs identify the old-version incident; they are not included and do not establish native acceptance of this release.",
+  "Controls": [
+    {
+      "Path": "negative-controls/conda-2.5.0.json",
+      "Sha256": "5cc0a263706d1f1275a44a3a817d6fcd5b82a3b9783f5138843fdba8ab8295e9"
+    },
+    {
+      "Path": "negative-controls/conda-proposed-first.empty.txt",
+      "Sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "Note": "The first exploratory in-memory check produced an empty output file. Original bytes retained; not valid JSON or a passing test result."
+    },
+    {
+      "Path": "negative-controls/conda-proposed-second.json",
+      "Sha256": "fb6aa26daa746b4d25d413bea6aa8c9111ec9815c2a5f6d4d68ac9cd007b374d"
+    },
+    {
+      "Path": "negative-controls/conda-2.5.1-first.log",
+      "Sha256": "90dd98a34b97fb042301b54a60baa39b0bf97a370f4f40993808663ce5279c71"
+    },
+    {
+      "Path": "negative-controls/rustup-scan-reproduction.log",
+      "Sha256": "23d2a788f30b52aa1dc9cdb019817c080eb12958f0a2c8d14454cf8c9d7026f9"
+    },
+    {
+      "Path": "negative-controls/rustup-2.5.0.log",
+      "Sha256": "c856b5c39b8f2603d9dc09a0c92e0046180d00e3a4a28a8699fd8df47eec51b0"
+    },
+    {
+      "Path": "negative-controls/rustup-2.5.1-final.log",
+      "Sha256": "31cdacfdf87f8c11e8d41a4bea6b5cf8c5d9ecba43cb3ef50ec26f98b945800d"
+    },
+    {
+      "Path": "negative-controls/sysinternals-negative-v250.log",
+      "Sha256": "de11dff33e6528c3125735a57c625952164603d53bdf03763ca73d8ed6c1a2a8"
+    },
+    {
+      "Path": "negative-controls/sysinternals-first-v251.log",
+      "Sha256": "ed89e01ad2a393ae3da0e3ddd4828c73771553eb94a2c78567c9ece71d919756"
+    },
+    {
+      "Path": "negative-controls/sysinternals-recovery-receipt.json",
+      "Sha256": "ad9b243372d4f48535221dbdbea148b12bb196e668d41ea425a039ed496e909e"
+    }
+  ],
+  "FinalSourceManifest": "source-manifest.json"
+}

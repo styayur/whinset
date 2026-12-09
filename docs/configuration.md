@@ -1,79 +1,50 @@
-# Configuration
+# 配置
 
-The authoritative catalog is `config/packages.json` (schema 2). Profiles, groups and package metadata are data, not display-name heuristics.
+普通用户在 `Run.bat` 中选择软件即可。2.5.1 将目录、软件选择和开发环境选项保存在一份 `settings.json` 中；本页供需要明确配置来源或维护兼容脚本时查阅。
 
-## Top-level shape
+## 配置来源
 
-```json
-{
-  "SchemaVersion": 2,
-  "CatalogVersion": "2026.11.06",
-  "Profiles": {
-    "minimal": { "Groups": ["Core"], "Description": "Core Windows setup essentials." }
-  },
-  "Groups": ["Core", "Developer", "AI", "Engineering", "Personal"],
-  "Packages": []
-}
-```
+普通桌面入口和未显式使用旧 `-DataRoot` 的 CLI 按以下顺序读取：
 
-## Package fields
+1. 显式 `-SettingsPath` 指定的完整设置。
+2. `WHINSET_STORAGE_CONFIG` 指向的受管配置；旧 `storage.json` 指针会优先寻找同目录的完整 `settings.json`。
+3. 默认 State 目录（`D:\data\whinset`）下的 `settings.json`。
+4. 只有旧配置时，读取 `storage.json`，并合并 `development.json` 中保存的软件选择。
+5. 尚无保存配置时，使用随包的 `config/genesis.json`。
 
-See [package resolution](package-resolution.md) for field meanings and conflict/cycle rules. A representative entry:
+已有完整合法的 `settings.json` 是权威来源，即使旧 `storage.json` 中的重复布局不同，也不要求两者同步。旧文件只作兼容输入，保留原样；真正执行目录或环境配置时才保存完整设置，查看菜单或计划不会迁移文件。初始化目录不会把完整软件选择覆盖成内部安装阶段的子集。
 
-```json
-{
-  "Key": "Git",
-  "Name": "Git",
-  "Vendor": "Git Project",
-  "Id": "Git.Git",
-  "Source": "winget",
-  "Architecture": "auto",
-  "Scope": "auto",
-  "VersionPolicy": "latest",
-  "Stage": "WindowsBase",
-  "Category": "Core",
-  "Groups": ["Core"],
-  "Privilege": "elevated",
-  "Dependencies": [],
-  "Conflicts": [],
-  "ExpectedState": "installed",
-  "Reboot": "possible",
-  "Recovery": {
-    "Class": "manual",
-    "AutomaticRollback": false,
-    "Instructions": "Review Windows Settings or run the exact WinGet uninstall command."
-  }
-}
-```
+显式设置、已经保存的设置损坏或绑定的磁盘不匹配时报告实际错误；不会静默改用 C 盘或另一套默认目录。`Bindings` 记录卷身份（盘符对应的实际磁盘），执行时仍检查它与目标目录。
 
-## Profiles
+`WHINSET_STORAGE_CONFIG` 在配置完成后指向 `settings.json`。开发终端、受管 uv 及相关命令同时兼容新完整设置与旧纯存储布局；uv 缓存继续遵守非 C 盘路径。
 
-The built-in profiles are:
+## 软件选择
 
-| Profile | Groups |
+`Selection.Packages` 使用软件目录中的 Key（唯一软件标识）。默认六项保持为 `Notepad3`、`SevenZip`、`Git`、`GitHubCLI`、`fnm`、`uv`。
+
+`ConfigureEnvironment` 控制开发环境初始化，`PythonVersion` 指定 uv 管理的 Python 版本，`SkipCondaInit` 控制是否跳过 conda 终端初始化。桌面自选及正常 CLI 执行的完整选择随设置保存，下次可直接继续使用。
+
+界面支持编号、完整显示名称和 Key；CLI 的 `-Package` 支持 Key 或精确包 ID。显式 `-Package`、`-Group` 或 `-Profile` 覆盖保存的选择，其他显式参数也优先，包括 `-ConfigureEnvironment:$false`。`-Profile Minimal` 选择 Notepad3 和 7-Zip；`-Profile Custom` 用于明确指定清单。
+
+## 目录与旧接口
+
+`Storage.Roots` 声明 Apps、Runtime、Tools、Data、Cache、Temp、Projects、State、Artifacts、Cli，默认路径见 [README](../README.md#软件在哪里数据在哪里)。目录按实际需要创建，已经识别的软件保留现有位置。
+
+`Storage.Policy.ProtectedPaths` 默认保护 `D:\user` 和 `D:\driver`。`SystemInstallExceptions` 保留作兼容字段；普通 SplitRoots 布局（分开声明应用、缓存等目录）安装 Chrome 等原生软件无需填写例外。
+
+显式 `-DataRoot D:\OldWhinset` 继续使用旧 Programs、Runtime、Cache、Tools、Projects、Temp、State、Whinset 布局及其严格安装策略；`-AllowSystemInstall` 留作旧接口使用。`WHINSET_DATA_ROOT` 等旧环境入口继续兼容。`-SettingsPath` 不与 `-DataRoot` 或内联 `-Storage` 同用，`config/reinstall.json` 留给旧向导。
+
+## 软件目录规则
+
+`config/packages.json` 保持 `SchemaVersion: 2`（配置结构的版本）。精确软件身份、依赖和安装属性仍在这里；每项可选的 `Deployment` 集中声明：
+
+| 字段 | 用途 |
 | --- | --- |
-| Minimal | Core |
-| Developer | Core, Developer |
-| AI | Core, Developer, AI |
-| Engineering | Core, Developer, Engineering |
-| Full | Core, Developer, AI, Engineering, Personal |
+| `LocationRole` | `Apps`、`Tools` 或使用厂商安装器的 `Native` |
+| `Subdirectory` | 受管安装目标的相对子目录；Native 留空 |
+| `Executable` | 指定目录安装后的可执行文件检查依据 |
+| `Discovery` | 已有文件、产品标识和注册表的识别规则 |
 
-`-Group`, `-IncludePersonal`, `-Package` and `-Exclude` modify the selected set. `Full` does not automatically enable WSL, Docker or environment configuration.
+旧 schema 2 目录缺少这些可选扩展时仍能读取；已提供的规则会校验。顶层可选 `ExistingApplications` 保存 Geek 等只需识别的软件信息，不为它增加安装任务。`config/foundation.json` 继续保存固定材料的来源和摘要。
 
-## Optional operations
-
-| Option | Added operations | Privilege |
-| --- | --- | --- |
-| `-ConfigureEnvironment` | selected tool-specific config operations | user and elevated depending on target |
-| `-EnableWsl` | WSL feature setup + WSL 2/Ubuntu runtime | elevated |
-| `-EnableDocker` | WSL operations + Docker Desktop | elevated |
-| `-DockerSmokeTest` | `docker run --rm hello-world` | elevated |
-| `-SkipCondaInit` | skips conda PowerShell profile initialization | user |
-
-## Custom catalogs in rc.1
-
-Use `whinset plan -ConfigPath <path>` to inspect a custom schema-2 catalog. Schema 1 remains readable by the legacy entrypoints. `whinset apply` intentionally blocks custom catalogs in this release candidate because the elevated worker trusts only the installed built-in catalog. Use a reviewed legacy `SetupNewPC_Optimized.ps1` custom-manifest flow until catalog pinning is implemented.
-
-## Legacy schema
-
-Schema 1 catalogs remain readable by the legacy entrypoints. New catalogs should use schema 2.
+自定义目录可用 `plan -ConfigPath` 查看，正常执行使用包内受信任目录。风险与执行边界集中在 [README](../README.md#风险与适用边界)。

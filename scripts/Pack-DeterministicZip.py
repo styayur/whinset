@@ -22,7 +22,8 @@ def canonical_bytes(path: Path) -> bytes:
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     if path.suffix.lower() == ".cmd":
         text = text.replace("\n", "\r\n")
-    return text.encode("utf-8")
+    encoding = "utf-8-sig" if path.suffix.lower() in {".ps1", ".psm1", ".psd1"} else "utf-8"
+    return text.encode(encoding)
 
 
 def build(source: Path, output: Path) -> None:

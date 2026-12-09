@@ -1,4 +1,4 @@
-function Get-WhinsetVersionString { return $script:WhinsetVersion }
+﻿function Get-WhinsetVersionString { return $script:WhinsetVersion }
 
 function Get-WhinsetRepositoryRoot {
     if ($script:WhinsetRoot) { return $script:WhinsetRoot }
@@ -18,7 +18,7 @@ function ConvertTo-WhinsetCanonicalValue {
     }
     if ($Value -is [System.Management.Automation.PSCustomObject]) {
         $ordered = [ordered]@{}
-        foreach ($name in @($Value.PSObject.Properties.Name | Sort-Object)) {
+        foreach ($name in @($Value.PSObject.Properties | ForEach-Object { $_.Name } | Sort-Object)) {
             $ordered[$name] = ConvertTo-WhinsetCanonicalValue -Value $Value.$name
         }
         return [pscustomobject]$ordered
@@ -26,7 +26,8 @@ function ConvertTo-WhinsetCanonicalValue {
     if ($Value -is [System.Collections.IEnumerable]) {
         $items = @()
         foreach ($item in $Value) { $items += ,(ConvertTo-WhinsetCanonicalValue -Value $item) }
-        return $items
+        # Preserve empty and single-item arrays in the schema 3 plan identity.
+        return ,$items
     }
     return $Value
 }
@@ -99,6 +100,32 @@ function Append-WhinsetJsonLine {
 }
 
 function Get-WhinsetTimestamp { return (Get-Date).ToUniversalTime().ToString('o') }
+
+function ConvertTo-WhinsetErrorDetails {
+    param([Parameter(Mandatory)][AllowEmptyString()]$ErrorRecord,[string]$Phase='')
+    $detail=[ordered]@{ Time=[DateTimeOffset]::Now.ToString('o'); Message=''; Stack=''; Position=''; Category=''; ExceptionType=''; Phase=$Phase }
+    if ($ErrorRecord -is [Management.Automation.ErrorRecord]) {
+        $detail.Message=[string]$ErrorRecord.Exception.Message
+        $detail.Stack=[string]$ErrorRecord.ScriptStackTrace
+        $detail.Position=[string]$ErrorRecord.InvocationInfo.PositionMessage
+        $detail.Category=[string]$ErrorRecord.FullyQualifiedErrorId
+        $detail.ExceptionType=$ErrorRecord.Exception.GetType().FullName
+    } elseif ($ErrorRecord -is [Exception]) {
+        $detail.Message=$ErrorRecord.Message
+        $detail.Stack=[string]$ErrorRecord.StackTrace
+        $detail.ExceptionType=$ErrorRecord.GetType().FullName
+    } elseif ($ErrorRecord -is [string]) {
+        $detail.Message=$ErrorRecord
+    } else {
+        foreach ($name in @('Time','Message','Stack','Position','Category','ExceptionType','Phase','Command','Arguments','ExitCode','Output','ErrorOutput')) {
+            $hasValue=if ($ErrorRecord -is [Collections.IDictionary]) { $ErrorRecord.Contains($name) } else { $null -ne $ErrorRecord.PSObject.Properties[$name] }
+            if ($hasValue) { $detail[$name]=$ErrorRecord.$name }
+        }
+        if (-not $detail.Message) { $detail.Message=[string]$ErrorRecord }
+    }
+    if ($Phase) { $detail.Phase=$Phase }
+    return [pscustomobject]$detail
+}
 
 function Get-WhinsetHostArchitecture {
     $arch = $env:PROCESSOR_ARCHITECTURE

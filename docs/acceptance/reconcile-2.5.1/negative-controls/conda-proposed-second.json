@@ -1,0 +1,23 @@
+[
+  {
+    "SkipCondaInit": true,
+    "Outcome": "Succeeded",
+    "Calls": [
+      "config --set auto_activate_base false",
+      "--version"
+    ],
+    "ProfilePath": null,
+    "PriorProfileSha256": null
+  },
+  {
+    "SkipCondaInit": false,
+    "Outcome": "Succeeded",
+    "Calls": [
+      "init powershell",
+      "config --set auto_activate_base false",
+      "--version"
+    ],
+    "ProfilePath": "/workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/fixture-profile.ps1",
+    "PriorProfileSha256": "913298c0903023d183d949d6f099a834c74860038540aa5d43b7ef92e6d446ea"
+  }
+]

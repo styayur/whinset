@@ -1,4 +1,4 @@
-function Get-WhinsetBootstrapManifest {
+﻿function Get-WhinsetBootstrapManifest {
     param([Parameter(Mandatory)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path)) { throw "Bootstrap file not found: $Path" }
     $text = Get-Content -LiteralPath $Path -Raw -Encoding UTF8

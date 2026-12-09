@@ -1,0 +1,23 @@
+{
+  "Scope": "Real package runner, exact list/export probes, operation graph and temporary state/events; external WinGet, Windows identity and retry wait are controlled substitutes. Native Windows NOT RUN.",
+  "BaselineArchiveSha256": "53332572c8ab719b0da1821853744a35070c6afc3b564a78d29969227b3343ea",
+  "TestSha256": "e94969c072978f909da88c7229cf824a763a97799a6b1be6a06013fe392f3aef",
+  "Runs": [
+    {
+      "Version": "2.5.0",
+      "ExitCode": 1,
+      "Passed": 19,
+      "Failed": 5,
+      "Log": "sysinternals-negative-v250.log",
+      "LogSha256": "de11dff33e6528c3125735a57c625952164603d53bdf03763ca73d8ed6c1a2a8"
+    },
+    {
+      "Version": "2.5.1",
+      "ExitCode": 0,
+      "Passed": 24,
+      "Failed": 0,
+      "Log": "sysinternals-first-v251.log",
+      "LogSha256": "ed89e01ad2a393ae3da0e3ddd4828c73771553eb94a2c78567c9ece71d919756"
+    }
+  ]
+}

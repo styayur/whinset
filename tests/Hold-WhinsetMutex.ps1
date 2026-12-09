@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$Name,
     [Parameter(Mandatory)][string]$ReadyPath,
     [int]$HoldSeconds = 20

@@ -1,0 +1,85 @@
+{
+  "Suite": "FreshSetup",
+  "Platform": "Unix",
+  "PowerShell": "7.5.4",
+  "Passed": 15,
+  "Failed": 0,
+  "WindowsNative": "NOT RUN",
+  "Results": [
+    {
+      "Name": "Legacy plans stay deterministic while new sessions have separate hashed identities",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "An elevated worker rebuilds the fresh session without changing its plan hash",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A fresh ordinary-user run crosses the complete validated worker request and result boundary once",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Session tampering and reusing a fresh session are rejected",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Missing native software installs through the real graph without repeated global preflight",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "The next run preserves an installed app and creates a new result without changing the previous result",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "SplitRoots setup keeps an observed D app and installs an independent native app through the same fresh flow",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "An ordinary failed installation is attempted afresh after the user fixes the cause",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A real reboot request cannot be bypassed by selecting another package in the same boot",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Actual installer timeout requires a restart before another fresh installation can begin",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "The exact 2.4.x timeout event is recognized without restoring its failed plan",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Verification failure and timeout-like wording do not create a reboot requirement",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Another account or machine cannot impose a saved reboot gate on this session",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A corrupt historical ordinary result does not prevent live setup",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Explicit recovery still uses its exact stored session and the original recovery path",
+      "Status": "PASS",
+      "Detail": ""
+    }
+  ]
+}

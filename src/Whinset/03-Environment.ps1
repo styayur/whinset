@@ -1,4 +1,4 @@
-function Invoke-WhinsetExternalCommand {
+﻿function Invoke-WhinsetExternalCommand {
     param(
         [Parameter(Mandatory)][string]$FilePath,
         [string[]]$ArgumentList = @(),
@@ -61,6 +61,8 @@ function Get-WhinsetEnvironmentSnapshot {
     $powerShellVersion = $PSVersionTable.PSVersion.ToString()
     if ($PSVersionTable.PSVersion.Major -lt 7) { [void]$warnings.Add('PowerShell 7 is recommended; compatibility mode is active for Windows PowerShell 5.1.') }
     $identity = Get-WhinsetMachineIdentity
+    $session = Get-WhinsetGenesisEnvironment
+    if ($platformIsWindows -and ($session.Phase -ne 'Desktop' -or -not $session.IsRealUser)) { [void]$blockers.Add('Software installation requires the real daily-user desktop session. Finish Windows setup and use Genesis prepare only for staged materials.') }
     $architecture = Get-WhinsetHostArchitecture
     if ($architecture -eq 'x86') { [void]$blockers.Add('32-bit Windows is not supported.') }
     return [pscustomobject][ordered]@{
@@ -76,6 +78,7 @@ function Get-WhinsetEnvironmentSnapshot {
         IsAdministrator = Test-WhinsetIsAdministrator
         ComputerName = $identity.ComputerName
         UserSid = $identity.UserSid
+        SessionPhase = $session.Phase
         UserProfile = $env:USERPROFILE
         LocalAppData = $env:LOCALAPPDATA
         Temp = $env:TEMP

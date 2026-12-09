@@ -1,0 +1,10 @@
+Whinset 2.5.3
+
+1. 将完整 ZIP 解压到 D 盘的新目录，例如 D:\setup\whinset-2.5.3。
+2. 双击 Run.bat。
+3. 按回车安装 / 整理当前选择；输入 2 可自选软件；输入 3 可查看日志。
+4. 需要管理员权限时，按 Windows 的 UAC 提示授权。
+
+Whinset 会保留已安装的软件，补齐缺项，并在再次运行时重新检查。默认软件、开发环境和缓存优先使用 D 盘。E 盘只作为可断开的安装材料与备份位置。
+
+风险与存储边界见 README.md。遇到问题时，将 D:\data\whinset\logs 下本次运行的 session.log 和 result.json 一并提供。

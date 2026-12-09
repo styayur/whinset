@@ -1,68 +1,37 @@
-# Windows 11 VM acceptance - Whinset v2.0.0-rc.2
+# Whinset 2.4.0 Windows 验证清单
 
-Automated/mocked tests do not replace real Windows acceptance. Use a recoverable Windows 11 VM snapshot. Record OS build, PowerShell versions, WinGet version, exact commands, run directories and exit codes.
+记录 Windows 版本、PowerShell/WinGet 版本、执行命令、目录、退出码与实际日志。逐项填写 PASS、FAIL 或 NOT RUN；本清单不代表这些场景已经执行。当前证据见 [VALIDATION](../VALIDATION.md)，风险边界见 [README](../README.md)。
 
-## Release gate
+## 点击即用与提前日志
 
-- [ ] Windows 11 client build 22000+.
-- [ ] PowerShell 7 and Windows PowerShell 5.1 can run `whinset version`, `doctor` and `plan`.
-- [ ] `plan`/`-WhatIf` requests no UAC and creates no Whinset run state.
-- [ ] `apply` without `-AcceptAgreements` exits 2 and creates no run state.
-- [ ] One UAC prompt consolidates a request with multiple missing machine packages; no second prompt appears.
-- [ ] UAC denial exits 4, records `ElevationDenied`, starts no installer, and leaves pending state recoverable.
-- [ ] Already-elevated execution does not request a second UAC.
-- [ ] A mix of user and machine operations executes user configuration outside the elevated worker.
+- [ ] 从含中文、空格、方括号的非 C 解压目录双击 Start-Whinset.cmd。
+- [ ] 回车直接开始默认六项，2 自选、3 日志、Q 退出；没有额外确认口令。
+- [ ] 损坏配置、缺失模块和向导解析错误均在 session.log / result.json 留下实际错误。
+- [ ] D 默认日志目录不可写时，回退非 C 解压目录；菜单能打开实际日志目录。
+- [ ] 普通 Users/Authenticated Users Modify 继承权限下，已有 D:\apps、来源包和状态目录可用；既有权限与文件保持原样。
 
-## Package reconciliation
+## 软件与目录
 
-- [ ] Clean VM: a two-package test plan installs both, then a second apply starts no installers.
-- [ ] Pre-installed packages are reported `AlreadyInstalled`, not newly installed.
-- [ ] Remove one package, rerun, and only that package is installed.
-- [ ] Unknown invalid package ID fails with useful source/ID evidence.
-- [ ] Ambiguous ID/source fixture fails without installation; source-qualified or stable Key succeeds.
-- [ ] Pinned-version conflict does not upgrade/downgrade.
-- [ ] Installer timeout stops later installers and leaves a recoverable state.
-- [ ] Ctrl+C/interruption leaves parseable state; rerun rechecks actual inventory.
+- [ ] 默认六项在目标目录安装；第二次运行识别为已有软件。
+- [ ] 同一套 Git 的多个 EXE 被视为同一安装。
+- [ ] 已有 Clash Verge、Geek 和其他识别明确的软件保留原位。
+- [ ] 单项失败不阻止其他独立软件，依赖项记录为 Blocked；最终退出码仍非零。
+- [ ] 不支持目标目录的软件只影响该项。
+- [ ] uv 缓存、Python、fnm/Node 与临时目录使用设置中的路径。
+- [ ] 持久化配置后在新终端运行同一 CLI 命令，默认选择与目录保持一致。
+- [ ] E 盘材料复制到本机并部署后，断开 E 不影响日常工具。
 
-## Reboot and features
+## 系统授权与接续
 
-- [ ] Installer exit 3010 records `AwaitingReboot`; same-boot retry returns 3010 without a new installer.
-- [ ] After restart, boot ID changes and pending work resumes.
-- [ ] WSL optional-feature activation records restart correctly.
-- [ ] WSL 2 + Ubuntu validation succeeds after restart and manual first-run readiness.
-- [ ] Firmware virtualization disabled produces a clear blocker, not false success.
-- [ ] Docker Desktop installation/daemon readiness behaves as documented; optional hello-world smoke test passes when requested.
+- [ ] 多个管理员任务集中到一次正常 UAC；管理员进度在主窗口显示。
+- [ ] 拒绝 UAC 返回 4；已有管理员会话不再请求提权。
+- [ ] 不同用户凭据、过期请求和重复使用请求的行为符合记录的账户/请求规则。
+- [ ] 3010 结果保留，系统重启后可以继续；同次启动不继续新安装器。
+- [ ] 安装器超时或工作进程结果丢失时，停止后续安装并保存真实错误。
+- [ ] 可选 OOBE 准备和桌面手动接续读取材料与当前配置；不自动登录或建立任务。
 
-## Recovery and logs
+## 命令与打包
 
-- [ ] `operations.jsonl` parses entirely as JSON lines and records run/elevation/operation lifecycle.
-- [ ] `state.json` remains parseable after interruption and preserves `.bak`.
-- [ ] `status`, `recover` and `recover -Retry` point to the expected run.
-- [ ] Legacy `%LOCALAPPDATA%\SetupNewPC\v2` state appears read-only in `whinset status` and is not modified.
-- [ ] State path with spaces/Chinese characters works.
-- [ ] Two concurrent applies do not corrupt state or start duplicate installers.
-
-## Bootstrap and release
-
-- [ ] `beatwin.txt` plan mode downloads the pinned asset, validates SHA-256, runs plan, and removes its temp directory.
-- [ ] A deliberately corrupted archive fails before extraction/execution.
-- [ ] `beatwin.txt` apply mode runs the reviewed plan and uses the one-UAC flow.
-- [ ] `SHA256SUMS.txt` matches `Whinset-v2.0.0-rc.2.zip` and `beatwin.txt`.
-- [ ] Release archive contains no `beatwin.txt` self-reference and includes `whinset.ps1`, `src`, `config`, tests and docs.
-- [ ] No `Invoke-Expression`, encoded payload, `main` archive URL, UAC bypass or automatic rollback claim appears.
-
-## Sign-off
-
-Record each item as PASS, FAIL, NOT RUN, BLOCKED or NOT APPLICABLE. Do not mark final `v2.0.0` published until all release-gate items have evidence.
-
-## RC.2 identity and independent sign-off
-
-- [ ] Record OriginalUserSid and ElevatedUserSid for same-user UAC grant/deny.
-- [ ] Supply different-user administrator credentials; verify no worker installation/configuration starts and no alternate-administrator profile receives packages, WSL registrations or Docker user data.
-- [ ] Verify feature activation/runtime updates and Docker machine installation separately from original-user distribution registration and daemon/hello-world checks.
-- [ ] Record state owner and inheritable ACL entries, reject foreign-writable/reparse paths, and retain the rejection logs.
-- [ ] Verify stale/replayed requests and unexpected result files cannot resume worker execution.
-- [ ] Test interrupted installer and partial elevated phase, retaining logs and package inventory before and after retry.
-- [ ] Preserve corrupt/interrupted state and backup for manual reconciliation; do not claim rollback.
-- [ ] Independently review evidence for every RequiredForStable entry in docs/acceptance/windows-v2.0.0-rc.2.json.
-- [ ] Record reviewer, date, VM snapshot identity, commands, logs, both SIDs and boot IDs. Keep Issue #8 open until this is complete.
+- [ ] Windows PowerShell 5.1、PowerShell 7、CMD 的 JSON、编码和退出码一致。
+- [ ] tests/Run-HardeningTests.ps1 完整运行；tests/Run-ShellTests.ps1 按本机已安装终端生成证据。
+- [ ] Verify-LightBundle.py 检查实际 ZIP 通过；SHA256SUMS.txt 与文件一致。

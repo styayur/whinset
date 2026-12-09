@@ -1,34 +1,33 @@
-# Script and module boundaries
+# 入口与模块
 
-| Path | Status | Purpose |
-| --- | --- | --- |
-| `whinset.ps1` | Canonical entrypoint | New Whinset CLI |
-| `whinset.cmd` | Canonical CMD shim | Calls `whinset.ps1` with `pwsh` or Windows PowerShell |
-| `whinset.sh` / `whinset.nu` | Experimental adapters | Forward arguments to the same PowerShell entrypoint |
-| `src/Whinset.psd1` | Module manifest | `Invoke-Whinset` and `whinset` alias |
-| `src/Whinset.psm1` | Module loader | Loads compatibility helpers and `src/Whinset/*` |
-| `src/Whinset.ElevatedWorker.ps1` | Elevated entrypoint | Validates and executes the trusted elevated phase |
-| `src/Configuration.ps1` | Compatibility parser | Reads schema 1/2 catalogs for legacy scripts |
-| `src/SetupNewPC.Core.ps1` | Legacy engine | Existing full setup behavior and native process helper |
-| `SetupNewPC_Optimized.ps1` | Legacy canonical script | Preserved existing flow and per-stage behavior |
-| `Setupnewpc.ps1` | Compatibility wrapper | Forwards legacy calls |
-| `Install-Applications.WithConfirmation.ps1` | Legacy alternate flow | Applications-only per-package Y/N prompts |
-| `beatwin.txt` | Release bootstrap | Pinned download, SHA-256, safe plan/apply entry |
-| `scripts/Build-Release.ps1` | Release tooling | Deterministic archive and bootstrap checksum generation |
-| `legacy/` | Historical material | Archived v1/DSC inputs; not current entrypoints |
+2.5.1 的普通桌面操作和 CLI `apply` 都调用 `Invoke-WhinsetSetup`，接收同一个结果对象。入口负责输入和展示，核心负责准备安装服务、执行所选任务及保存设置。正常使用不需要了解内部计划或恢复状态。
 
-## Authority
+| 路径 | 职责 |
+| --- | --- |
+| `Run.bat` | 双击入口，选择系统 PowerShell，传递参数并显示退出码 |
+| `Start-Whinset.cmd` | 将旧入口和参数转交 `Run.bat` |
+| `scripts/Start-Whinset.ps1` | 先开始日志，再加载桌面入口，捕获启动错误 |
+| `scripts/Session-Log.ps1` | 启动日志、统一逐项结果和最终退出状态 |
+| `scripts/Start-GenesisWizard.ps1` | 选择软件，直接调用共同执行核心并展示结果 |
+| `whinset.ps1`、`src/Whinset/10-Cli.ps1` | 命令参数、兼容接口与可选 JSON 输出 |
+| `src/Whinset/09-Setup.ps1` | 共同执行入口，汇总普通软件、WUTNet、配置保存为 `Results` |
+| `src/Whinset/03-Readiness.ps1` | 检查 WinGet，请求 App Installer 注册并复查 |
+| `src/Whinset/03-Reconcile.ps1` | 读取、兼容迁移和保存唯一权威 `settings.json` |
+| `src/Whinset/02-PackageRules.ps1` | 读取并校验目录中的 `Deployment` 软件规则 |
+| `config/packages.json` | 精确软件身份，以及安装目录、已有安装识别、EXE 检查规则 |
+| `src/Whinset/03-Storage.ps1` | 目录映射、卷绑定、按需初始化与环境路径 |
+| `src/Whinset/03-Discovery.ps1` | 依据软件规则识别当前安装 |
+| `src/Whinset/06-Runtimes.ps1` | Node.js / Python 已有运行环境整理与验证 |
+| `src/Whinset/04-State.ps1` | 本次执行记录、历史状态与兼容恢复 |
+| `src/Whinset/05-Plan.ps1` | 按依赖生成任务顺序，供执行和管理员任务复核 |
+| `src/Whinset/06-Runner.ps1` | 逐项执行、验证和进度显示 |
+| `src/Whinset/07-Apply.ps1` | 当前状态重查、重启/超时拦截、用户与管理员阶段衔接 |
+| `src/Whinset.ElevatedWorker.ps1` | 正常同账户 UAC 后复核并执行管理员任务 |
+| `src/Whinset.psm1` | 加载这些模块 |
+| `scripts/Build-Release.ps1` | 构建 ZIP 安装包 |
 
-- New CLI: `whinset.ps1` / module.
-- New execution planner: `src/Whinset/05-Plan.ps1`.
-- Identity/request/ACL validation: `src/Whinset/04-Security.ps1`; persistent state: `04-State.ps1`.
-- New privilege worker: `src/Whinset/07-Apply.ps1` and `src/Whinset.ElevatedWorker.ps1`.
-- Legacy behavior: `SetupNewPC_Optimized.ps1` and `src/SetupNewPC.Core.ps1`.
+普通执行使用 `FreshRun` 创建本次记录，依据当前状态判断软件是否已安装。重启要求和真实安装超时作为跨运行的必要事实保留；高级 `recover` 和显式旧 `-DataRoot` 继续兼容。
 
-Do not mix legacy `state.json` with the new run state. Legacy state is read only by the new status command.
+配置保存只维护 `settings.json`。`storage.json` 与 `development.json` 留作旧输入，不再重复写入或相互要求一致。软件目录维持 schema 2（结构版本），`Deployment` 和只读识别清单是可选扩展。
 
-## RC.2 execution order
-
-The original process validates the plan, creates private state, reconciles packages and runs ready user operations. One same-user UAC worker handles machine prerequisites and installation. The original process then registers/configures its WSL distribution and verifies its Docker daemon/smoke test after dependencies complete. A reboot-required result stops later work until a changed boot ID is observed. Docker installation does not depend on user distribution registration, so machine work stays in one elevated phase.
-
-The worker reconstructs executable metadata from the installed catalog, checks state/request identity and age, claims the nonce once, and returns a nonce-bound result. The module exports only Invoke-Whinset and its alias; the worker entry script explicitly enters private module scope. The trusted distribution includes code and catalog together; hashes are consistency checks rather than code signatures.
+`Results` 是普通安装的统一逐项结果。桌面入口直接使用对象，CLI 仅在外部请求 `-Json` 时序列化输出；计划、状态与日志继续服务于诊断和兼容恢复。`prepare`、`-Legacy`、旧 SetupNewPC、Reinstall、Foundation 入口保留兼容。相关信任与平台验证边界见 [README](../README.md#风险与适用边界)。

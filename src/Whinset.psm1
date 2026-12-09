@@ -1,4 +1,4 @@
-Set-StrictMode -Version Latest
+﻿Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:WhinsetRoot = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'Configuration.ps1')

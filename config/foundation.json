@@ -1,0 +1,72 @@
+{
+  "SchemaVersion": 1,
+  "Version": "2.5.3",
+  "Profiles": {
+    "Foundation": [
+      "PowerShell7",
+      "ClashVerge",
+      "Bitwarden"
+    ],
+    "WHUT": [
+      "PowerShell7",
+      "ClashVerge",
+      "Bitwarden",
+      "WUTNet"
+    ],
+    "Custom": []
+  },
+  "Artifacts": [
+    {
+      "Key": "PowerShell7",
+      "Version": "7.6.6",
+      "Repository": "PowerShell/PowerShell",
+      "Tag": "v7.6.6",
+      "FileName": "PowerShell-7.6.6-win-x64.msi",
+      "Sha256": "958838ff55091e1c8705d89efed0cc7e8245a3a6ef6c0ccfae20015227108ad8",
+      "Size": 117477376,
+      "Kind": "ManualInstaller",
+      "Url": "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.msi"
+    },
+    {
+      "Key": "ClashVerge",
+      "Version": "2.5.10",
+      "Repository": "clash-verge-rev/clash-verge-rev",
+      "Tag": "v2.5.10",
+      "FileName": "Clash.Verge_2.5.10_x64-setup.exe",
+      "Sha256": "929da9303b643b80ce309ab29f618e37a5562f515d1fa55ebf5b86c822504450",
+      "Size": 60045702,
+      "Kind": "ManualInstaller",
+      "Url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_x64-setup.exe"
+    },
+    {
+      "Key": "Bitwarden",
+      "Version": "2026.11.0",
+      "Repository": "bitwarden/clients",
+      "Tag": "desktop-v2026.11.0",
+      "FileName": "bit-Bitwarden-Portable-2026.11.0.exe",
+      "Sha256": "33c1e3e348065a68ac8d123b4878248d09b431b75f3034d7246bcd09e8e45dde",
+      "Size": 361335896,
+      "Kind": "ManualPortable",
+      "Url": "https://github.com/bitwarden/clients/releases/download/desktop-v2026.11.0/bit-Bitwarden-Portable-2026.11.0.exe"
+    },
+    {
+      "Key": "WUTNet",
+      "Version": "1.5.0",
+      "Repository": "styayur/wutnet",
+      "Tag": "v1.5.0",
+      "FileName": "whut-net.ps1",
+      "Sha256": "a40906e9f348eef5fe1fbd8ff9d1b5f3205c5118178bebfd35a02e65b7485755",
+      "Size": 96663,
+      "Kind": "PinnedScript",
+      "Url": "https://github.com/styayur/wutnet/releases/download/v1.5.0/whut-net.ps1",
+      "Previous": [
+        {
+          "Version": "1.4.0",
+          "Sha256": "37bc65afcc31608038b238a435dea70f253f478ec2cc9e220341d762de4adb78",
+          "Size": 87006,
+          "Source": "https://github.com/styayur/wutnet/releases/tag/v1.4.0"
+        }
+      ]
+    }
+  ]
+}

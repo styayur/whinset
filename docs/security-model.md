@@ -1,75 +1,21 @@
-# Security and privilege model
+# Whinset 2.4.1 执行与权限
 
-## Boundaries
+本页说明实现结构。风险披露和信任边界统一见 [README](../README.md#风险与适用边界)；安全报告入口见 [SECURITY.md](../SECURITY.md)。
 
-Whinset has three distinct contexts:
+## 正常执行
 
-1. **Current user executor** – builds plans, reads environment/inventory, writes run state and executes explicitly user-scoped operations.
-2. **Elevated worker** – starts only through normal Windows UAC and executes allowlisted elevated operation kinds.
-3. **External installers / Windows components** – WinGet, MSI/EXE installers, Windows optional features, WSL and Docker. Their own trust, policy and rollback behavior remains external.
+选择软件或显式执行命令后开始部署。用户级操作在原账户进程运行；需要管理员权限的操作由正常同一账户 UAC（管理员授权弹窗）启动工作进程。拒绝 UAC 返回退出码 4。
 
-## What may require elevation
+工作进程校验请求、计划、账户和本次操作标识，从当前目录清单重建允许的操作；提权请求使用 nonce（一次性随机标识）避免重复消费。计划不提供任意 PowerShell 脚本文本作为执行内容。
 
-- Machine-scoped package installation
-- Enabling Windows optional features
-- Machine WSL runtime updates (distribution registration stays in the original user process)
-- Docker Desktop installation
-- Machine `JAVA_HOME` and machine PATH changes
+## 文件与目录
 
-User environment operations do not need elevation and remain in the user executor.
+2.4.1 使用当前账户对普通目录的实际访问能力，接受常规解压目录与 Windows 继承权限。共享父目录和源代码树不再经过所有者及权限扫描门禁，也不递归改写已有目录权限。
 
-## One authorization
+仍检查目标范围、目录跳转、受保护路径、卷身份，以及固定材料的大小和 SHA-256（文件内容摘要）。提权前复制执行所需源文件，并检查副本的文件清单与冻结摘要；执行记录绑定当前请求和计划。
 
-The non-elevated `apply` command:
+## 结果与接续
 
-1. Builds and validates the exact operation graph.
-2. Rechecks already-installed/missing package state.
-3. Runs user operations whose dependencies are already satisfied.
-4. Requests one UAC authorization if elevated work remains.
-5. Launches one hidden elevated PowerShell worker with a plan path, plan hash and per-attempt nonce.
-6. Executes all elevated operations in dependency order.
-7. Returns to the original user process for user post-operations.
+启动日志先于模块和配置读取建立，执行状态另存于 `runs`。独立项普通失败后继续，依赖项按状态跳过；取消、UAC 拒绝、重启要求或必须停止整次运行的错误结束后续步骤。
 
-If UAC is denied, no elevated worker starts. The state records `ElevationDenied` and the command exits 4.
-
-## Trusted plan validation
-
-The elevated worker does not execute plan-provided script text. It:
-
-- rejects a nonce/plan hash mismatch
-- reloads the catalog from the installed Whinset directory
-- verifies the catalog SHA-256 recorded in the plan
-- reconstructs the operation graph from the catalog and serialized request
-- compares plan hashes
-- allowlists operation kinds
-- fixes Docker's package identity
-- rejects package metadata that differs from the catalog
-
-There is no arbitrary command, script path or `Invoke-Expression` field in the execution plan.
-
-## Not in scope
-
-Whinset does not:
-
-- bypass or disable UAC
-- collect credentials
-- run encoded PowerShell payloads
-- unpin `main`-branch remote code in `beatwin.txt`
-- silently weaken Windows security settings
-- claim automatic rollback
-
-## Logs
-
-Structured logs are stored under `%LOCALAPPDATA%\Whinset\v2\runs\<plan-hash>\operations.jsonl`. Review them before sharing; they can contain machine paths, package IDs and installer output.
-
-## RC.2 identity and request policy
-
-Different-user UAC credentials are unsupported in RC.2. The worker rejects a SID mismatch before claiming a request, writing results/state, or running operations. Use same-user elevation from the intended account. Starting the whole CLI as another administrator makes that administrator the original user; Whinset cannot infer a previous desktop account. There is no credential collection or token impersonation.
-
-The original process performs user package installs, WSL default-version/distribution registration and Docker daemon/hello-world checks. The elevated phase enables Windows features, updates the machine WSL runtime and installs machine-scoped Docker Desktop. Docker first-run initialization remains a manual original-user action when the daemon is unavailable. Package scope `auto` follows the catalog/vendor installer; because different-user elevation is rejected, it cannot silently target a different administrator profile. It is not a guarantee that every vendor installer supports machine scope.
-
-Run directories are protected with inheritable full-control entries only for the original SID, SYSTEM and Administrators. Existing directories/files with foreign writers or owners are rejected, as are state paths containing reparse points. Existing RC.1 state with unsuitable ACLs requires manual inspection and a new private state directory; Whinset does not silently take ownership. State identity and operation metadata must match the reconstructed graph.
-
-Requests expire after ten minutes (future timestamps beyond 30 seconds are rejected). A unique nonce is claimed with CreateNew before operation execution; a second use is rejected. Every retry creates a new request/nonce. Results bind the nonce, run ID, plan hash and process exit code. Only native ERROR_CANCELLED (1223), including wrapped Win32 exceptions, means UAC denial; launch failures and crashes remain failures with structured diagnostic events. The worker requires an administrator token and is invoked inside private module scope.
-
-Plan hashes, ACLs and nonces detect inconsistent inputs; they are not a signature or a security boundary against the same Windows user or administrators. The installed scripts and catalog must be reviewed/trusted together before UAC. This portable release does not protect a user-writable checkout from a same-user process changing code before elevation. Do not elevate a checkout supplied by another account. No claim of interactive UAC acceptance follows from deterministic tests.
+`handoff.json` 只保存材料和配置数据。桌面接续重新验证材料和当前环境；恢复任务重新检查当前前提。相关接口见 [CLI](cli.md)。

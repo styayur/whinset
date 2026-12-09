@@ -1,0 +1,22 @@
+[
+  {
+    "SkipCondaInit": true,
+    "Outcome": "Failed",
+    "Error": "The property 'CurrentUserAllHosts' cannot be found on this object. Verify that the property exists.",
+    "ErrorId": "PropertyNotFoundStrict,Invoke-WhinsetCondaOperation",
+    "Position": "At /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1:14 char:13\n+             Invoke-WhinsetCondaOperation -Plan $plan | Out-Null\n+             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "Stack": "at Invoke-WhinsetCondaOperation, /workspace/scratch/abea0162f3a7/whinset-2.5.0/src/Whinset/06-Runner.ps1: line 373\nat Invoke-ThroughProfileParameter, /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1: line 14\nat <ScriptBlock>, /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1: line 20\nat <ScriptBlock>, /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1: line 6",
+    "LocalProfileType": "System.String",
+    "GlobalHasCurrentUserAllHosts": true
+  },
+  {
+    "SkipCondaInit": false,
+    "Outcome": "Failed",
+    "Error": "The property 'CurrentUserAllHosts' cannot be found on this object. Verify that the property exists.",
+    "ErrorId": "PropertyNotFoundStrict,Invoke-WhinsetCondaOperation",
+    "Position": "At /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1:14 char:13\n+             Invoke-WhinsetCondaOperation -Plan $plan | Out-Null\n+             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "Stack": "at Invoke-WhinsetCondaOperation, /workspace/scratch/abea0162f3a7/whinset-2.5.0/src/Whinset/06-Runner.ps1: line 373\nat Invoke-ThroughProfileParameter, /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1: line 14\nat <ScriptBlock>, /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1: line 21\nat <ScriptBlock>, /workspace/scratch/abea0162f3a7/validation/conda-profile-diagnosis/reproduce.ps1: line 6",
+    "LocalProfileType": "System.String",
+    "GlobalHasCurrentUserAllHosts": true
+  }
+]

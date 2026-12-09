@@ -1,0 +1,83 @@
+{
+  "SchemaVersion": 1,
+  "Suite": "Runtime-link policy with simulated Windows filesystem and volume APIs",
+  "PowerShellVersion": "7.5.4",
+  "WindowsNativeAcceptance": false,
+  "Results": [
+    {
+      "Name": "fnm shell to default alias to installed version resolves with the production root check",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "uv minor-version junction resolves a complete interpreter path without replacing its alias",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Relative targets resolve from the link parent and preserve remaining path components",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Windows native prefixes work through Target and the LinkTarget fallback",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A file link is accepted only when its destination remains under the runtime root",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Links in an intermediate directory are resolved before visiting trailing components",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "C drive other runtime roots and lookalike sibling roots remain rejected",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Relative traversal cannot escape the runtime root",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Self-links and two-link cycles are rejected",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Dangling links and missing executable leaves remain failures",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Non-directory intermediate components and incorrect terminal types are rejected",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Runtime roots and their ancestors retain the strict no-redirection rule",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Missing or ambiguous target metadata is not silently accepted",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Existing ordinary paths and the root itself still validate",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Initial paths outside the root and shell links outside the fnm temporary directory are rejected",
+      "Status": "PASS",
+      "Detail": ""
+    }
+  ]
+}

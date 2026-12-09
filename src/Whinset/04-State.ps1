@@ -1,5 +1,13 @@
-function Get-WhinsetDefaultStateRoot {
+﻿function Get-WhinsetDefaultStateRoot {
+    if ($env:WHINSET_STORAGE_CONFIG) {
+        try { $saved = Read-WhinsetSavedSettingsSource -Path $env:WHINSET_STORAGE_CONFIG }
+        catch { throw ('The managed settings could not be read; no system-drive fallback is allowed. ' + $_.Exception.Message) }
+        $storage = Get-WhinsetStorageLayout -Storage $saved.Storage
+        if (-not $storage.Enabled) { throw 'The managed storage configuration is disabled.' }
+        return $storage.State
+    }
     if ($env:WHINSET_STATE_ROOT) { return [IO.Path]::GetFullPath($env:WHINSET_STATE_ROOT) }
+    if ($env:WHINSET_DATA_ROOT) { return (Get-WhinsetStorageLayout -DataRoot $env:WHINSET_DATA_ROOT).State }
     $base = $env:LOCALAPPDATA
     if (-not $base) { $base = Join-Path $env:USERPROFILE 'AppData\Local' }
     return (Join-Path $base 'Whinset\v2')
@@ -16,7 +24,7 @@ function Get-WhinsetRunPaths {
     param([Parameter(Mandatory)][string]$StateRoot, [Parameter(Mandatory)][string]$PlanHash)
     $root = [IO.Path]::GetFullPath($StateRoot)
     $runDirectory = [IO.Path]::GetFullPath((Join-Path $root (Join-Path 'runs' $PlanHash)))
-    if (-not $runDirectory.StartsWith($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid run directory.' }
+    if (-not $runDirectory.StartsWith($root.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid run directory.' }
     return [pscustomobject][ordered]@{
         StateRoot = $root
         RunDirectory = $runDirectory
@@ -65,6 +73,10 @@ function New-WhinsetOperationRecord {
         DurationMs = 0
         ExitCode = $null
         Error = ''
+        Phase = ''
+        InstallationStatus = ''
+        VerificationStatus = ''
+        ErrorDetails = $null
         Detail = ''
         RebootRequired = $false
         Recovery = $Operation.Recovery
@@ -111,7 +123,7 @@ function Get-WhinsetStateSummary {
 function Get-WhinsetExitCodeFromState {
     param([Parameter(Mandatory)]$State)
     $statuses = @($State.Operations | ForEach-Object { [string]$_.Status })
-    if ($statuses -contains 'AwaitingReboot') { return [int]$script:WhinsetExitCodes.RebootRequired }
+    if ($State.Status -eq 'AwaitingReboot' -or $statuses -contains 'AwaitingReboot') { return [int]$script:WhinsetExitCodes.RebootRequired }
     if ($statuses -contains 'Failed') { return [int]$script:WhinsetExitCodes.OperationFailed }
     if ($statuses -contains 'Blocked') { return [int]$script:WhinsetExitCodes.OperationFailed }
     if ($State.Status -eq 'ElevationDenied') { return [int]$script:WhinsetExitCodes.ElevationDenied }
@@ -123,7 +135,7 @@ function Get-WhinsetExitCodeFromState {
 function Get-WhinsetStatusFromState {
     param([Parameter(Mandatory)]$State)
     $statuses = @($State.Operations | ForEach-Object { [string]$_.Status })
-    if ($statuses -contains 'AwaitingReboot') { return 'AwaitingReboot' }
+    if ($State.Status -eq 'AwaitingReboot' -or $statuses -contains 'AwaitingReboot') { return 'AwaitingReboot' }
     if ($statuses -contains 'Failed') { return 'CompletedWithFailures' }
     if ($statuses -contains 'Blocked') { return 'CompletedWithFailures' }
     if ($State.Status -eq 'ElevationDenied') { return 'ElevationDenied' }
@@ -145,6 +157,11 @@ function Read-WhinsetRunState {
     param([Parameter(Mandatory)][string]$Path)
     $state = Read-WhinsetJsonFile -Path $Path
     if ([int]$state.SchemaVersion -ne [int]$script:WhinsetStateSchemaVersion) { throw "Unsupported state schema in $Path" }
+    foreach ($record in @($state.Operations)) {
+        foreach ($name in @('Phase','InstallationStatus','VerificationStatus','ErrorDetails')) {
+            if (-not $record.PSObject.Properties[$name]) { $record | Add-Member -NotePropertyName $name -NotePropertyValue $(if($name -eq 'ErrorDetails'){$null}else{''}) }
+        }
+    }
     return $state
 }
 
@@ -166,7 +183,11 @@ function Set-WhinsetOperationRecord {
         [AllowNull()]$ExitCode = $null,
         [switch]$IncrementAttempt,
         [AllowNull()]$RecoveryData = $null,
-        [switch]$RebootRequired
+        [switch]$RebootRequired,
+        [string]$Phase='',
+        [string]$InstallationStatus='',
+        [string]$VerificationStatus='',
+        [AllowNull()]$ErrorDetails=$null
     )
     $record = Get-WhinsetOperationRecord -State $State -OperationId $OperationId
     if ($null -eq $record) { throw "Unknown operation in state: $OperationId" }
@@ -174,6 +195,11 @@ function Set-WhinsetOperationRecord {
     $record.Detail = $Detail
     $record.Error = $Error
     $record.ExitCode = $ExitCode
+    foreach ($name in @('Phase','InstallationStatus','VerificationStatus','ErrorDetails')) {
+        $value=Get-Variable -Name $name -ValueOnly
+        if (-not $record.PSObject.Properties[$name]) { $record | Add-Member -NotePropertyName $name -NotePropertyValue $value }
+        else { $record.$name=$value }
+    }
     if ($IncrementAttempt) { $record.Attempts = [int]$record.Attempts + 1 }
     if ($PSBoundParameters.ContainsKey('RecoveryData')) { $record.RecoveryData = $RecoveryData }
     if ($RebootRequired) { $record.RebootRequired = $true; $State.RebootRequired = $true }
@@ -191,7 +217,7 @@ function Get-WhinsetLatestRunDirectory {
     if (-not (Test-Path -LiteralPath $latestPath)) { return $null }
     $latest = Read-WhinsetJsonFile -Path $latestPath
     $directory = [IO.Path]::GetFullPath([string]$latest.RunDirectory)
-    if (-not $directory.StartsWith($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'latest.json points outside the Whinset state root.' }
+    if (-not $directory.StartsWith($root.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'latest.json points outside the Whinset state root.' }
     if (-not (Test-Path -LiteralPath $directory)) { return $null }
     return $directory
 }

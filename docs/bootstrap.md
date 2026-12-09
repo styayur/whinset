@@ -1,55 +1,12 @@
-# beatwin.txt bootstrap
+# 下载与构建
 
-`beatwin.txt` is a root-level, human-readable PowerShell copy-and-paste block. It is also published as a release asset.
-
-## What it does
-
-1. Checks Windows and PowerShell 5.1+.
-2. Prints the privilege/system-change disclosure before downloading.
-3. Downloads only the pinned GitHub release archive URL.
-4. Verifies a release-specific SHA-256 value.
-5. Extracts to a controlled random temporary directory.
-6. Unblocks files only after the hash matches.
-7. Invokes `whinset.ps1 plan` by default.
-8. In apply mode, builds and inspects the plan before running `whinset.ps1 apply -AcceptAgreements`.
-9. Leaves permanent state/logs under `%LOCALAPPDATA%\Whinset\v2`.
-10. Removes only its verified temporary directory in a `finally` block.
-
-## Safe default
+2.4.0 使用完整 ZIP。解压后运行 `Start-Whinset.cmd`，不依赖在线的一行下载脚本。
 
 ```powershell
-$WhinsetMode = 'plan'
+pwsh -NoProfile -File .\scripts\Build-Release.ps1 -Version v2.4.0 -LocalBundle -OutputDirectory .\dist
+python .\tests\Verify-LightBundle.py .\dist\Whinset-v2.4.0.zip
 ```
 
-After reviewing the plan, licenses and recovery limits, change it to:
+构建固定文件顺序、文本编码和 ZIP 时间戳，输出 `SHA256SUMS.txt`。本地构建不更改已发布的 `beatwin.txt`，不会生成指向未发布版本的下载入口。
 
-```powershell
-$WhinsetMode = 'apply'
-```
-
-The apply path does not add unnecessary per-operation confirmation prompts. The declared request, reviewed plan and UAC prompt are the relevant boundaries.
-
-## Integrity model
-
-The archive excludes `beatwin.txt` itself. This avoids a self-referential checksum. `scripts/Build-Release.ps1`:
-
-- stages the release from a fixed file list
-- sorts entries
-- writes stored ZIP entries with fixed timestamps and attributes through `scripts/Pack-DeterministicZip.py`
-- computes the archive SHA-256
-- regenerates `beatwin.txt` from `bootstrap/beatwin.template.txt`
-- writes `SHA256SUMS.txt`
-
-The release workflow runs the build with `-VerifyBootstrap`; a tag fails if `beatwin.txt` does not pin the exact asset hash for that source tree.
-
-## Prohibited patterns
-
-`beatwin.txt` must not contain:
-
-- `Invoke-Expression` on remote content
-- encoded PowerShell commands
-- `main`/`master` branch archive URLs
-- unpinned download URLs
-- hidden privilege escalation
-- credential collection
-- UAC bypass attempts
+旧的 bootstrap 模板和校验代码保留供既有发布流程使用。当前使用方法与风险说明见 [README](../README.md)。

@@ -1,5 +1,5 @@
-#requires -Version 5.1
-param([string]$EvidencePath = '', [switch]$RequireGitBash, [switch]$RequireNushell)
+﻿#requires -Version 5.1
+param([string]$EvidencePath = '', [switch]$RequireGitBash, [switch]$RequireNushell, [string]$GitBashPath = '')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path $PSScriptRoot -Parent
@@ -10,6 +10,29 @@ $results = New-Object Collections.Generic.List[object]
 $utf8 = New-Object Text.UTF8Encoding($false)
 function Assert($Value,[string]$Message) { if (-not $Value) { throw $Message } }
 function Quote-Bash([string]$Value) { return "'" + $Value.Replace("'", "'\''") + "'" }
+function Find-WhinsetValidationGitBash {
+    param([string]$ExplicitPath='')
+    $requested=$ExplicitPath
+    if (-not $requested) { $requested=[string]$env:WHINSET_TEST_GIT_BASH }
+    if ($requested) {
+        $full=[IO.Path]::GetFullPath($requested)
+        if ((Split-Path $full -Leaf) -ieq 'bash.exe' -and (Test-Path -LiteralPath $full -PathType Leaf)) { return $full }
+        return ''
+    }
+    $git=Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($git) {
+        $bin=Split-Path $git.Source -Parent
+        if ((Split-Path $bin -Leaf) -in @('bin','cmd')) {
+            $candidate=Join-Path (Split-Path $bin -Parent) 'bin/bash.exe'
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return [IO.Path]::GetFullPath($candidate) }
+        }
+    }
+    if ($env:ProgramFiles) {
+        $candidate=Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return [IO.Path]::GetFullPath($candidate) }
+    }
+    return ''
+}
 function Run-Shell($Shell, [string[]]$Arguments) {
     $core = Join-Path $copy 'whinset.ps1'
     switch ($Shell.Kind) {
@@ -35,7 +58,7 @@ try {
         [pscustomobject]@{ Name='PowerShell 7'; Kind='powershell'; Path=(Get-Command pwsh.exe).Source; Required=$true },
         [pscustomobject]@{ Name='CMD launcher'; Kind='cmd'; Path=$env:ComSpec; Required=$true }
     )
-    $bash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+    $bash = Find-WhinsetValidationGitBash -ExplicitPath $GitBashPath
     $nu = Get-Command nu.exe -ErrorAction SilentlyContinue
     $shells += [pscustomobject]@{ Name='Git Bash adapter'; Kind='bash'; Path=$bash; Required=[bool]$RequireGitBash }
     $shells += [pscustomobject]@{ Name='Nushell adapter'; Kind='nu'; Path=$(if ($nu) { $nu.Source } else { '' }); Required=[bool]$RequireNushell }

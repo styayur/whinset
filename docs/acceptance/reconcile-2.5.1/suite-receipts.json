@@ -1,0 +1,433 @@
+[
+  {
+    "Suite": "Run-ExecutionRegressionTests.ps1",
+    "ExitCode": 0,
+    "Passed": 18,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 4.504,
+    "StartedAtUtc": "2026-12-08T09:01:33.340762+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-ExecutionRegressionTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-ExecutionRegressionTests.log",
+    "EvidenceSha256": "90dd98a34b97fb042301b54a60baa39b0bf97a370f4f40993808663ce5279c71"
+  },
+  {
+    "Suite": "Run-FoundationTests.ps1",
+    "ExitCode": 0,
+    "Passed": 36,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 1.224,
+    "StartedAtUtc": "2026-12-08T09:01:33.341035+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-FoundationTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-FoundationTests.log",
+    "EvidenceSha256": "a0b2f438e2b5d444ebbaa81ff72f510d507a84359c108250648ae7b02fa9166a"
+  },
+  {
+    "Suite": "Run-FreshSetupTests.ps1",
+    "ExitCode": 0,
+    "Passed": 15,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 3.694,
+    "StartedAtUtc": "2026-12-08T09:01:33.341746+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-FreshSetupTests.ps1",
+      "-EvidencePath",
+      "/workspace/scratch/abea0162f3a7/whinset-2.5.1/docs/acceptance/reconcile-2.5.1/fresh-setup.json"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-FreshSetupTests.log",
+    "EvidenceSha256": "5979ed66dfa3bbc3067cbc5b2190493a892484d1abc9fa730162e7f03ef5ffa0"
+  },
+  {
+    "Suite": "Run-GenesisDiscoveryTests.ps1",
+    "ExitCode": 0,
+    "Passed": 66,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 2.078,
+    "StartedAtUtc": "2026-12-08T09:01:34.565838+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-GenesisDiscoveryTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-GenesisDiscoveryTests.log",
+    "EvidenceSha256": "31cdacfdf87f8c11e8d41a4bea6b5cf8c5d9ecba43cb3ef50ec26f98b945800d"
+  },
+  {
+    "Suite": "Run-GenesisPlanTests.ps1",
+    "ExitCode": 0,
+    "Passed": 23,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 3.345,
+    "StartedAtUtc": "2026-12-08T09:01:36.644385+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-GenesisPlanTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-GenesisPlanTests.log",
+    "EvidenceSha256": "21be296c18b6c693dbba28836f7aa40d55b0f07bec3117f1e8c9f3e804375664"
+  },
+  {
+    "Suite": "Run-GenesisSecurityTests.ps1",
+    "ExitCode": 0,
+    "Passed": 20,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 0.723,
+    "StartedAtUtc": "2026-12-08T09:01:37.036518+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-GenesisSecurityTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-GenesisSecurityTests.log",
+    "EvidenceSha256": "13a0d882b81ac8acf63609338d0d69d24f459d67284b0a6e302dd77d866da8fc"
+  },
+  {
+    "Suite": "Run-GenesisStorageTests.ps1",
+    "ExitCode": 0,
+    "Passed": 42,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 6.913,
+    "StartedAtUtc": "2026-12-08T09:01:37.760348+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-GenesisStorageTests.ps1",
+      "-EvidencePath",
+      "/workspace/scratch/abea0162f3a7/whinset-2.5.1/docs/acceptance/reconcile-2.5.1/genesis-storage.json"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-GenesisStorageTests.log",
+    "EvidenceSha256": "cf020b3c4481e1a99ceede951c23adf04ac534abba778450fae285b2c464616e"
+  },
+  {
+    "Suite": "Run-GenesisWorkflowTests.ps1",
+    "ExitCode": 0,
+    "Passed": 99,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 3.492,
+    "StartedAtUtc": "2026-12-08T09:01:37.844710+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-GenesisWorkflowTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-GenesisWorkflowTests.log",
+    "EvidenceSha256": "eca5dc0a848711dcdf838a00a4566dd291d76d0fd62cfb5ea5361589d52248e3"
+  },
+  {
+    "Suite": "Run-HardeningTests.ps1",
+    "ExitCode": 0,
+    "Passed": 5,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 22,
+    "DurationSeconds": 0.972,
+    "StartedAtUtc": "2026-12-08T09:01:39.989929+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-HardeningTests.ps1",
+      "-PortableOnly",
+      "-EvidencePath",
+      "/workspace/scratch/abea0162f3a7/whinset-2.5.1/docs/acceptance/reconcile-2.5.1/hardening-portable.json"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-HardeningTests.log",
+    "EvidenceSha256": "43f936fac8121849f248d08dbcd392fe8f9b1bbbff7e01448ebfd556ebe706d2"
+  },
+  {
+    "Suite": "Run-LightExecutionTests.ps1",
+    "ExitCode": 0,
+    "Passed": 24,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 2.841,
+    "StartedAtUtc": "2026-12-08T09:01:40.961925+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-LightExecutionTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-LightExecutionTests.log",
+    "EvidenceSha256": "ed89e01ad2a393ae3da0e3ddd4828c73771553eb94a2c78567c9ece71d919756"
+  },
+  {
+    "Suite": "Run-LightLauncherTests.ps1",
+    "ExitCode": 0,
+    "Passed": 40,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 5.054,
+    "StartedAtUtc": "2026-12-08T09:01:41.337037+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-LightLauncherTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-LightLauncherTests.log",
+    "EvidenceSha256": "c9bdcedecae8ca43343f0367d1e16663fd9a5575c09a8b6ec4c59686ff91dfdb"
+  },
+  {
+    "Suite": "Run-PackageRulesTests.ps1",
+    "ExitCode": 0,
+    "Passed": 14,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 1.022,
+    "StartedAtUtc": "2026-12-08T09:01:43.803078+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-PackageRulesTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-PackageRulesTests.log",
+    "EvidenceSha256": "a8740625a652191033474549ed5cdb3be7c09d0b699615792f9c5bef0da6675b"
+  },
+  {
+    "Suite": "Run-ReconcileRuntimeTests.ps1",
+    "ExitCode": 0,
+    "Passed": 12,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 1.422,
+    "StartedAtUtc": "2026-12-08T09:01:44.674149+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-ReconcileRuntimeTests.ps1",
+      "-EvidencePath",
+      "/workspace/scratch/abea0162f3a7/whinset-2.5.1/docs/acceptance/reconcile-2.5.1/runtime-reconcile.json"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-ReconcileRuntimeTests.log",
+    "EvidenceSha256": "dd3937d920a863118eac975c7aea4bf52d05f4d59cd8113955dbf05e25edc8fa"
+  },
+  {
+    "Suite": "Run-ReconcileTests.ps1",
+    "ExitCode": 0,
+    "Passed": 30,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 7.191,
+    "StartedAtUtc": "2026-12-08T09:01:44.825628+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-ReconcileTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-ReconcileTests.log",
+    "EvidenceSha256": "247b0b6af5d29dae7076bd83bdd74f701546adcfa5b54f89413452db54f1c33c"
+  },
+  {
+    "Suite": "Run-ReinstallWizardTests.ps1",
+    "ExitCode": 0,
+    "Passed": 35,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 0.516,
+    "StartedAtUtc": "2026-12-08T09:01:46.096598+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-ReinstallWizardTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-ReinstallWizardTests.log",
+    "EvidenceSha256": "d7e98af513f20abb64f51f2c5621b6d5dc391b1d4ca4620c4ef55fef3c0a0584"
+  },
+  {
+    "Suite": "Run-RuntimeLinkTests.ps1",
+    "ExitCode": 0,
+    "Passed": 15,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 0.62,
+    "StartedAtUtc": "2026-12-08T09:01:46.391439+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-RuntimeLinkTests.ps1",
+      "-EvidencePath",
+      "/workspace/scratch/abea0162f3a7/whinset-2.5.1/docs/acceptance/reconcile-2.5.1/runtime-links.json"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-RuntimeLinkTests.log",
+    "EvidenceSha256": "841d26048780c282f49122bafed36009bb9dc8552871795232dbec80f34b63f2"
+  },
+  {
+    "Suite": "Run-SelectionRegressionTests.ps1",
+    "ExitCode": 0,
+    "Passed": 19,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 0.67,
+    "StartedAtUtc": "2026-12-08T09:01:46.612647+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-SelectionRegressionTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-SelectionRegressionTests.log",
+    "EvidenceSha256": "43691dae863f4af7f66bbbf4324c61f3d0fa093e77224a6469bb122cb7a55cd7"
+  },
+  {
+    "Suite": "Run-SetupTests.ps1",
+    "ExitCode": 0,
+    "Passed": 41,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 4.951,
+    "StartedAtUtc": "2026-12-08T09:01:47.012173+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-SetupTests.ps1",
+      "-EvidencePath",
+      "/workspace/scratch/abea0162f3a7/whinset-2.5.1/docs/acceptance/reconcile-2.5.1/setup.json"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-SetupTests.log",
+    "EvidenceSha256": "137159a74945e41b6b8dedaa68f163d84d39bce7a5be80010340405ab5189a2c"
+  },
+  {
+    "Suite": "Run-StorageRegressionTests.ps1",
+    "ExitCode": 0,
+    "Passed": 16,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 2.483,
+    "StartedAtUtc": "2026-12-08T09:01:47.282555+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-StorageRegressionTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-StorageRegressionTests.log",
+    "EvidenceSha256": "98b25f6ebfb907e269565e0f306fbca9ca43e66bc375d06b172b4d7d1c32f5dc"
+  },
+  {
+    "Suite": "Run-Tests.ps1",
+    "ExitCode": 0,
+    "Passed": 30,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 3.289,
+    "StartedAtUtc": "2026-12-08T09:01:49.766134+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-Tests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-Tests.log",
+    "EvidenceSha256": "8038d3afab71e2f2ab9e2ec0bf1bddf697e0c3ecfbc5c63ed3cf417e0b094194"
+  },
+  {
+    "Suite": "Run-UvGuardTests.ps1",
+    "ExitCode": 0,
+    "Passed": 14,
+    "Failed": 0,
+    "Skipped": 0,
+    "NotRun": 0,
+    "DurationSeconds": 17.353,
+    "StartedAtUtc": "2026-12-08T09:01:51.963451+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-UvGuardTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-UvGuardTests.log",
+    "EvidenceSha256": "397f08ac3c20f922cec432ae800b83ee18cfe70bdb7431362ef7206b474fc834"
+  },
+  {
+    "Suite": "Run-WhinsetTests.ps1",
+    "ExitCode": 0,
+    "Passed": 26,
+    "Failed": 0,
+    "Skipped": 3,
+    "NotRun": 0,
+    "DurationSeconds": 3.785,
+    "StartedAtUtc": "2026-12-08T09:01:52.017160+00:00",
+    "Command": [
+      "/workspace/scratch/f8d6dc301b51/runtime-check/pwsh/pwsh",
+      "-NoLogo",
+      "-NoProfile",
+      "-File",
+      "tests/Run-WhinsetTests.ps1"
+    ],
+    "EvidencePath": "docs/acceptance/reconcile-2.5.1/Run-WhinsetTests.log",
+    "EvidenceSha256": "9e5e4e6c30f8b4268c4c7ca7fce3f0d1ec740e2922d93fb8b6b835206e712faa"
+  }
+]

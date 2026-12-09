@@ -1,10 +1,15 @@
-function Write-WhinsetPlanHuman {
+﻿function Write-WhinsetPlanHuman {
     param([Parameter(Mandatory)]$Plan, [switch]$Detailed)
     Write-Output ''
     Write-Output ("Whinset {0}  plan {1}" -f $Plan.WhinsetVersion, $Plan.PlanHash.Substring(0,12))
     Write-Output ("Host: {0}  Windows build {1}  {2}" -f $Plan.Environment.ComputerName, $Plan.Environment.BuildNumber, $Plan.Environment.Architecture)
     Write-Output ("Profile: {0}  Groups: {1}" -f $Plan.Request.Profile, (@($Plan.Request.Groups) -join ', '))
     Write-Output ("Packages: {0} selected, {1} already present, {2} to change, {3} unknown" -f $Plan.Selection.SelectedCount, $Plan.Selection.AlreadyInstalledCount, $Plan.Selection.MissingCount, $Plan.Selection.UnknownCount)
+    if ($Plan.Storage.Enabled) {
+        Write-Output ("Storage: {0} (non-C NTFS; validated again before apply)" -f $Plan.Storage.Layout)
+        Write-Output ("Programs: {0} | Runtime: {1} | Cache: {2}" -f $Plan.Storage.Programs,$Plan.Storage.Runtime,$Plan.Storage.Cache)
+        Write-Output ("State: {0} | Temporary files: {1} | Projects: {2}" -f $Plan.Storage.State,$Plan.Storage.Temp,$Plan.Storage.Projects)
+    }
     $elevationText = 'none'
     if ([bool]$Plan.Summary.RequiresElevation) {
         if ([int]$Plan.Summary.UacPromptsExpected -eq 1) { $elevationText = 'one UAC authorization, all elevated operations consolidated' }
@@ -25,11 +30,19 @@ function Write-WhinsetPlanHuman {
         if ($operation.Action -eq 'none') { $action = 'installed' }
         elseif ($operation.Action -eq 'install') { $action = 'install' }
         elseif ($operation.Action -eq 'fail-conflict') { $action = 'conflict' }
+        elseif ($operation.Action -eq 'fail-review') { $action = 'review' }
         $identity = $operation.PackageId
         if (-not $identity) { $identity = $operation.Kind }
         Write-Output ("{0,2}. [{1,-9}] {2,-30} {3,-28} {4}" -f $index, $action, $operation.Name, $operation.Privilege, $identity)
+        if ($operation.PSObject.Properties['InstallLocation'] -and $operation.InstallLocation) { Write-Output ("    target: {0}" -f $operation.InstallLocation) }
+        if ($operation.PSObject.Properties['Observation'] -and $operation.Observation) {
+            Write-Output ("    existing: {0} | location: {1} | management: {2}" -f $operation.Observation.Path,$operation.Observation.DirectoryCompliance,$operation.Observation.Management)
+        }
         if ($Detailed -or ($operation.PSObject.Properties['Error'] -and $operation.Error)) {
             if ($operation.Description) { Write-Output ("    {0}" -f $operation.Description) }
+            if ($operation.PSObject.Properties['Capabilities']) {
+                Write-Output ("    data/cache: {0} / {1}; update: {2}" -f $operation.Capabilities.ApplicationData,$operation.Capabilities.Cache,$operation.Capabilities.UpdateResponsibility)
+            }
             if ($operation.InventoryStatus -and $operation.InventoryStatus -ne 'Unknown') { Write-Output ("    inventory: {0}" -f $operation.InventoryStatus) }
         }
     }
@@ -43,11 +56,6 @@ function Write-WhinsetPlanHuman {
         Write-Output 'Blockers'
         foreach ($blocker in @($Plan.Blockers)) { Write-Output "  - $blocker" }
     }
-    Write-Output ''
-    Write-Output 'Recovery limits'
-    foreach ($limitation in @($Plan.RecoveryLimitations)) { Write-Output "  - $limitation" }
-    Write-Output ''
-    Write-Output 'Review the full plan and software/source licenses. Apply requires -AcceptAgreements.'
 }
 
 function Write-WhinsetApplyHuman {
@@ -57,7 +65,7 @@ function Write-WhinsetApplyHuman {
     if ($Result.ExitCode -eq 3010) { $color = 'Yellow' }
     elseif ($Result.ExitCode -ne 0) { $color = 'Red' }
     Write-Output ''
-    Write-Output ("Whinset apply: {0} (exit {1})" -f $state.Status, $Result.ExitCode) -ForegroundColor $color
+    Write-Output ("Whinset apply: {0} (exit {1})" -f ([string](Get-WhinsetStorageValue $Result 'Status' $state.Status)), $Result.ExitCode)
     Write-Output $state.Detail
     $state.Operations | Select-Object -Property @('Name','Privilege','Status','Attempts','Detail','Error') | Format-Table -AutoSize | Out-String -Width 240 | Write-Output
     Write-Output ("State: {0}" -f $Result.Paths.RunDirectory)
@@ -145,7 +153,7 @@ function Get-WhinsetDoctorReport {
 
 function Write-WhinsetDoctorHuman {
     param([Parameter(Mandatory)]$Report)
-    Write-Output ("Whinset doctor: {0}" -f $Report.Status) -ForegroundColor $(if ($Report.Ok) { 'Green' } else { 'Red' })
+    Write-Output ("Whinset doctor: {0}" -f $Report.Status)
     $Report.Checks | Select-Object -Property @('Name','Status','Detail') | Format-Table -AutoSize | Out-String -Width 240 | Write-Output
 }
 
@@ -164,31 +172,52 @@ function Write-WhinsetResolveHuman {
 }
 
 function Install-WhinsetCli {
+    param([AllowNull()]$Storage = $null, [string]$DataRoot = '')
+    $layout = Get-WhinsetStorageLayout -Storage $Storage -DataRoot $DataRoot
     $sourceRoot = Get-WhinsetRepositoryRoot
-    if ($env:WHINSET_INSTALL_ROOT) { $localRoot = [IO.Path]::GetFullPath($env:WHINSET_INSTALL_ROOT) } else { $localRoot = Join-Path $env:LOCALAPPDATA 'Whinset' }
+    if ($layout.Enabled) {
+        if ($layout.Layout -eq 'SplitRoots' -and @($layout.Bindings).Count -eq 0) {
+            $request = ConvertTo-WhinsetStorageRequest -Storage $layout
+            $request.Bindings = @(Get-WhinsetStorageBindings -Storage $layout)
+            $layout = Get-WhinsetStorageLayout -Storage $request
+        }
+        Assert-WhinsetStorageBindings -Storage $layout
+        Initialize-WhinsetOwnedStorageDirectory -Path $layout.Cli -Storage $layout -Role 'Cli'
+        $localRoot = $layout.Cli
+    } elseif ($env:WHINSET_INSTALL_ROOT) { $localRoot = [IO.Path]::GetFullPath($env:WHINSET_INSTALL_ROOT) }
+    else { $localRoot = Join-Path $env:LOCALAPPDATA 'Whinset' }
     $current = Join-Path $localRoot 'current'
     $alreadyInstalled = ([IO.Path]::GetFullPath($sourceRoot) -ieq [IO.Path]::GetFullPath($current))
     if (-not $alreadyInstalled) {
         $staging = Join-Path $localRoot ('staging-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $staging -Force | Out-Null
+        $backup = ''
         try {
-            $files = @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','README.md','LICENSE','SECURITY.md')
+            $files = @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','Start-Whinset.cmd','Prepare-Whinset.cmd','Open-DevShell.cmd','START-HERE.zh-CN.txt','README.md','LICENSE','SECURITY.md')
             foreach ($file in $files) {
                 $source = Join-Path $sourceRoot $file
                 if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $staging $file) -Force }
             }
-            foreach ($directory in @('config','src')) {
+            foreach ($directory in @('config','src','scripts','docs')) {
                 $source = Join-Path $sourceRoot $directory
                 if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $staging $directory) -Recurse -Force }
             }
+            foreach ($copied in @(Get-ChildItem -LiteralPath $staging -File -Recurse)) {
+                $relative = $copied.FullName.Substring($staging.TrimEnd([IO.Path]::DirectorySeparatorChar).Length + 1)
+                $source = Join-Path $sourceRoot $relative
+                if ((Get-WhinsetHashFile -Path $source) -cne (Get-WhinsetHashFile -Path $copied.FullName)) { throw "CLI staging verification failed: $relative" }
+            }
             if (Test-Path -LiteralPath $current) {
                 $resolvedCurrent = [IO.Path]::GetFullPath($current)
-                $resolvedLocal = [IO.Path]::GetFullPath($localRoot).TrimEnd('\') + '\'
+                $resolvedLocal = [IO.Path]::GetFullPath($localRoot).TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
                 if (-not $resolvedCurrent.StartsWith($resolvedLocal, [StringComparison]::OrdinalIgnoreCase)) { throw 'Refusing to replace a path outside the Whinset local install root.' }
-                Remove-Item -LiteralPath $resolvedCurrent -Recurse -Force
+                if ((Get-Item -LiteralPath $resolvedCurrent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing to replace a linked current directory.' }
+                $backup = Join-Path $localRoot ('previous-' + [guid]::NewGuid().ToString('N'))
+                [IO.Directory]::Move($resolvedCurrent,$backup)
             }
-            Move-Item -LiteralPath $staging -Destination $current
+            [IO.Directory]::Move($staging,$current)
         } catch {
+            if ($backup -and (Test-Path -LiteralPath $backup -PathType Container) -and -not (Test-Path -LiteralPath $current)) { [IO.Directory]::Move($backup,$current) }
             if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
             throw
         }
@@ -217,9 +246,9 @@ function Complete-WhinsetPackageParameter {
 }
 
 function Register-WhinsetCompleters {
-    $commands = @('help','plan','apply','status','doctor','resolve','recover','install-cli','version')
-    $profiles = @('Minimal','Developer','AI','Engineering','Full')
-    $groups = @('Core','Developer','AI','Engineering','Personal')
+    $commands = @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update')
+    $profiles = @('Custom','Minimal','Developer','AI','Engineering','Full','Foundation')
+    $groups = @('Core','Developer','AI','Engineering','Personal','Optional','Foundation')
     $stages = @('Auto','WindowsBase','Development')
     $commandCompleter = { param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters) foreach ($candidate in $commands) { if (-not $wordToComplete -or $candidate -like "$wordToComplete*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) } } }.GetNewClosure()
     $profileCompleter = { param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters) foreach ($candidate in $profiles) { if (-not $wordToComplete -or $candidate -like "$wordToComplete*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) } } }.GetNewClosure()

@@ -1,6 +1,7 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$Version,
     [string]$OutputDirectory = '',
+    [switch]$LocalBundle,
     [switch]$WriteBootstrap,
     [switch]$VerifyBootstrap
 )
@@ -13,29 +14,48 @@ $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'src/Whinset/00-Constants.ps1')
 . (Join-Path $root 'src/Whinset/01-Utilities.ps1')
 . (Join-Path $root 'scripts/Bootstrap.ps1')
+if ($Version -ne ('v' + $script:WhinsetVersion)) { throw 'The archive version must match the current source version; published release identities cannot be reused for modified files.' }
+if ($LocalBundle -and ($WriteBootstrap -or $VerifyBootstrap)) { throw 'LocalBundle does not publish or change a remote bootstrap. Do not combine it with bootstrap options.' }
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path ([IO.Path]::GetTempPath()) ('Whinset-release-' + [guid]::NewGuid().ToString('N')) }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('Whinset-stage-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 try {
-    foreach ($file in @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','README.md','LICENSE','CONTRIBUTING.md','SECURITY.md','index.html','.nojekyll')) {
+    foreach ($file in @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','Run.bat','Start-Whinset.cmd','Prepare-Whinset.cmd','Open-DevShell.cmd','START-HERE.zh-CN.txt','README.md','VALIDATION.md','LICENSE','CONTRIBUTING.md','SECURITY.md','AGENTS.md','index.html','.nojekyll','Setupnewpc.ps1','SetupNewPC_Optimized.ps1','Install-Applications.WithConfirmation.ps1')) {
         $source = Join-Path $root $file
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $stage $file) -Force }
     }
-    foreach ($directory in @('config','src','docs','examples','tests','legacy','bootstrap','scripts')) {
+    foreach ($directory in @('config','src','examples','tests','legacy','bootstrap','scripts','.github')) {
         $source = Join-Path $root $directory
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $stage $directory) -Recurse -Force }
     }
-    $textExtensions = @('.ps1','.psm1','.psd1','.py','.json','.md','.yml','.yaml','.html','.svg','.toml','.txt','.cmd','.sh','.nu')
+    # Ship one current guide and its evidence. Historical material remains in
+    # the repository instead of competing with the current startup instructions.
+    $docsStage = Join-Path $stage 'docs'
+    New-Item -ItemType Directory -Path $docsStage -Force | Out-Null
+    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md')) {
+        $source = Join-Path $root ('docs/' + $name)
+        if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $docsStage $name) -Force }
+    }
+    foreach ($relative in @("releases/$Version.md", "acceptance/windows-$Version.json", "acceptance/reconcile-$($script:WhinsetVersion)")) {
+        $source = Join-Path $root ('docs/' + $relative)
+        if (Test-Path -LiteralPath $source) {
+            $destination = Join-Path $docsStage $relative
+            New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
+        }
+    }
+    $textExtensions = @('.ps1','.psm1','.psd1','.py','.json','.md','.yml','.yaml','.html','.svg','.toml','.txt','.cmd','.bat','.sh','.nu')
     foreach ($file in @(Get-ChildItem -LiteralPath $stage -File -Recurse)) {
         $extension = $file.Extension.ToLowerInvariant()
         $isNamedText = $file.Name -in @('LICENSE','.gitignore')
         if ($extension -notin $textExtensions -and -not $isNamedText) { continue }
         $text = [IO.File]::ReadAllText($file.FullName)
         $text = $text.Replace("`r`n", "`n").Replace("`r", "`n")
-        if ($extension -eq '.cmd') { $text = $text.Replace("`n", "`r`n") }
-        $encoding = New-Object Text.UTF8Encoding($false)
+        if ($extension -in @('.cmd','.bat')) { $text = $text.Replace("`n", "`r`n") }
+        # Windows PowerShell 5.1 needs a BOM to decode non-ASCII source reliably.
+        $encoding = New-Object Text.UTF8Encoding($extension -in @('.ps1','.psm1','.psd1'))
         [IO.File]::WriteAllText($file.FullName, $text, $encoding)
     }
 
@@ -43,6 +63,7 @@ try {
     $archivePath = Join-Path $OutputDirectory $archiveName
     $python = Get-Command python.exe -ErrorAction SilentlyContinue
     if (-not $python) { $python = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
     if (-not $python) { throw 'Python is required to create the deterministic release archive.' }
     & $python.Source (Join-Path $PSScriptRoot 'Pack-DeterministicZip.py') --source $stage --output $archivePath
     if ($LASTEXITCODE -ne 0) { throw "Deterministic ZIP creation failed with exit code $LASTEXITCODE." }
@@ -57,12 +78,13 @@ try {
         }
         $null = New-WhinsetBootstrapFile @bootstrapArgs
     }
-    $integrity = Test-WhinsetBootstrapIntegrity -Path $bootstrapPath -ArchivePath $archivePath
+    $integrity = [pscustomobject]@{ Ok=$false; Error='Local bundle: no unpublished remote release URL is used.' }
+    if (-not $LocalBundle) { $integrity = Test-WhinsetBootstrapIntegrity -Path $bootstrapPath -ArchivePath $archivePath }
     if ($VerifyBootstrap -and -not $integrity.Ok) { throw "Bootstrap verification failed: $($integrity.Error)" }
     if ($integrity.Ok -and $integrity.Manifest.Version -ne $Version) { throw "beatwin.txt pins $($integrity.Manifest.Version), not $Version." }
     $bootstrapHash = $null
     $bootstrapOutput = $null
-    if (Test-Path -LiteralPath $bootstrapPath) {
+    if (-not $LocalBundle -and (Test-Path -LiteralPath $bootstrapPath)) {
         $bootstrapOutput = Join-Path $OutputDirectory 'beatwin.txt'
         $text = [IO.File]::ReadAllText($bootstrapPath).Replace("`r`n","`n").Replace("`r","`n")
         Write-WhinsetTextFile -Path $bootstrapOutput -Text $text
@@ -90,7 +112,7 @@ try {
 } finally {
     if (Test-Path -LiteralPath $stage) {
         $resolvedStage = [IO.Path]::GetFullPath($stage)
-        $systemTemp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+        $systemTemp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
         if ($resolvedStage.StartsWith($systemTemp, [StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolvedStage -Leaf) -like 'Whinset-stage-*') { Remove-Item -LiteralPath $resolvedStage -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
