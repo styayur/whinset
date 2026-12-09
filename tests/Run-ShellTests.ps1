@@ -36,7 +36,7 @@ function Find-WhinsetValidationGitBash {
 function Run-Shell($Shell, [string[]]$Arguments) {
     $core = Join-Path $copy 'whinset.ps1'
     switch ($Shell.Kind) {
-        'powershell' { return (Invoke-ExternalCommand $Shell.Path (@('-NoLogo','-NoProfile','-File',$core) + $Arguments)) }
+        'powershell' { return (Invoke-ExternalCommand $Shell.Path (@('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$core) + $Arguments)) }
         'cmd' {
             $command = '@echo off' + "`r`nchcp 65001 >nul`r`ncall " + (ConvertTo-NativeArgument (Join-Path $copy 'whinset.cmd')) + ' ' + (($Arguments | ForEach-Object { ConvertTo-NativeArgument $_ }) -join ' ') + "`r`nexit /b %errorlevel%`r`n"
             $path = Join-Path $testRoot 'invoke.cmd'
@@ -52,7 +52,7 @@ function Run-Shell($Shell, [string[]]$Arguments) {
 }
 try {
     New-Item -ItemType Directory $copy -Force | Out-Null
-    foreach ($name in @('src','config','whinset.ps1','whinset.cmd','whinset.sh','whinset.nu')) { Copy-Item (Join-Path $root $name) $copy -Recurse }
+    foreach ($name in @('src','scripts','config','whinset.ps1','whinset.cmd','whinset.sh','whinset.nu')) { Copy-Item (Join-Path $root $name) $copy -Recurse }
     $shells = @(
         [pscustomobject]@{ Name='PowerShell 5.1'; Kind='powershell'; Path=(Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'); Required=$true },
         [pscustomobject]@{ Name='PowerShell 7'; Kind='powershell'; Path=(Get-Command pwsh.exe).Source; Required=$true },
@@ -86,12 +86,14 @@ try {
                     'stderr-and-exit' {
                         $r = Run-Shell $shell @('plan','-Profile','DoesNotExist','-Offline')
                         Assert ($r.ExitCode -eq 2) "Expected exit 2, got $($r.ExitCode)"
-                        Assert (-not $r.Output -and $r.Error -like '*whinset:*') "Expected stderr only: $($r.Output) $($r.Error)"
+                        # Human runs print the session log location on stdout; everything else stays on stderr.
+                        $notice=@(($r.Output -split '\r?\n') | Where-Object { $_ -and $_ -notlike '*session.log*' })
+                        Assert (-not $notice -and $r.Error -like '*whinset:*') "Expected stderr only: $($r.Output) $($r.Error)"
                     }
                     'offline-plan' {
                         $r = Run-Shell $shell @('plan','-Profile','Minimal','-Offline','-Json')
                         Assert ($r.ExitCode -eq 0 -and -not $r.Error) "Exit $($r.ExitCode): $($r.Error) $($r.Output)"
-                        Assert (($r.Output | ConvertFrom-Json).SchemaVersion -eq 2) 'Invalid plan JSON'
+                        Assert (($r.Output | ConvertFrom-Json).SchemaVersion -eq 3) 'Invalid plan JSON'
                     }
                 }
                 $results.Add([pscustomobject]@{ Shell=$shell.Name; Test=$case; Status='PASS'; Detail='' })
