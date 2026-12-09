@@ -1,0 +1,174 @@
+# 变更日志
+
+本文件记录 Whinset 公开仓库的版本演进。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本思路；`2.x` 开发线以交付 ZIP 与各版本 `VALIDATION.md` 为准。
+
+## [未发布]
+
+- 扩大真实 Windows PowerShell 5.1 / PowerShell 7、WinGet、UAC 与重启验收覆盖。
+- 验证 Sysinternals Range 续传在断网、ETag 变化、服务器忽略 Range、ZIP 损坏和签名失败分支下的行为。
+- 在干净 Windows 11 与已有软件混合环境验证安装器、原生安装位置与同用户 UAC。
+
+## [2.5.3] - 2026-12-08
+
+### 修复
+
+- **Sysinternals Suite**：改为 .NET HTTP 流式下载，读取 `Content-Length` / `Content-Range`，支持 HTTP Range 断点续传；保存 ETag / Last-Modified，远端对象变化时丢弃旧片段，避免跨版本拼接；最多尝试 5 次。
+- **Sysinternals Suite**：接纳 ZIP 前检查中央目录，解压后验证核心工具及 EXE、DLL、SYS、CPL、OCX 的 Microsoft Authenticode 签名；失败时不绕过校验，只清理本次无效下载和本次创建的未验证目录。
+- **OpenJDK 21**：修复“C 盘已注册 Java → 误判整个包已满足 → 跳过 D 盘部署 → `JAVA_HOME` 失败”的计划逻辑；只有 `D:\apps\OpenJDK21` 中的 Java 21 通过验证才算满足目标。
+- **OpenJDK 21**：C 盘已有 JDK 保留，同时使用微软官方版本化 ZIP 与 SHA-256 sidecar 在 D 盘部署独立副本；`JAVA_HOME` 与活动 PATH 指向 D 盘。
+
+### 验证
+
+- 20/20 项源码级检查通过；47 文件 ZIP 的 CRC、路径安全、文件清单与解压回读通过。
+- 用户侧实机验收：Sysinternals 151 个二进制签名异常数为 0；D 盘 OpenJDK 21.0.13.1 的 `java` / `javac` 成功；`JAVA_HOME` 指向 D 盘且 C 盘旧 JDK 保留。
+
+## [2.5.2] - 2026-12-08
+
+### 修复
+
+- **Miniforge**：分目录模式优先使用安装根目录 `python.exe -m conda` 或 `Scripts\conda.exe`，不再从 `pkgs` 缓存挑选临时启动器。
+- **Sysinternals Suite**：不再使用存在滚动下载哈希失配的 WinGet 清单，改用微软官方 HTTPS ZIP，检查路径安全与 Authenticode 签名，部署到 `D:\apps\SysinternalsSuite`。
+- **OpenJDK 21**：使用微软官方 Windows ZIP 与同源 SHA-256 sidecar，验证后部署到 `D:\apps\OpenJDK21`；原 C 盘 JDK 保留、不卸载。
+- **下载与解压**：使用 D 盘缓存 / 临时目录，检查 ZIP 路径穿越、重复路径、符号链接和解压大小。
+
+### 变更
+
+- 最终用户 ZIP 只保留入口、运行源码、7 个运行脚本、4 份配置、README、快速开始、验证说明与变更记录，共 47 个文件（2.5.1 为 169 个，减少约 72%）。
+
+## [2.5.1] - 2026-12-08
+
+### 修复
+
+- **Conda 环境配置**：软件预设参数 `$Profile` 遮蔽自动变量 `$PROFILE` 导致读取失败；默认跳过终端初始化时不再读取该变量。
+- **Rustup 安装后识别**：定向发现优先检查声明的实际目标（含 `D:\apps\tools\cargo`），接受官方带冒号的注册名称，避免大型目录扫描提前结束。
+- **下载校验恢复**：WinGet 返回摘要失配 `-1978335215` 时，自动刷新一次软件源并重试一次；刷新失败或重试仍失败时只结束当前软件。
+
+### 验证
+
+- 640 项回归通过；原生 Windows 安装、UAC 和重启未在当前环境执行。
+
+## [2.5.0] - 2026-12-08
+
+### 变更
+
+- **统一启动**：`Run.bat` 使用 Windows 自带 PowerShell 启动，原 `Start-Whinset.cmd` 转交新入口并保留参数。
+- **统一执行**：桌面与普通 CLI `apply` 调用同一 `Invoke-WhinsetSetup`；普通软件、WUTNet 和配置保存统一进入 `Results`。
+- **统一设置**：`settings.json` 保存目录、选择和开发环境选项，兼容读取 2.4.x 设置与旧 `storage.json` / `development.json`。
+- **集中软件规则**：安装目录、已有软件识别与 EXE 检查收拢到 `config/packages.json` 的 `Deployment`。
+- **安装服务准备**：WinGet 缺失或版本不足时自动请求 Microsoft App Installer 注册并复查。
+
+### 验证
+
+- 617 项回归通过（Linux PowerShell 7.5.4）；Windows 实机未运行。
+
+## [2.4.3] - 2026-12-08
+
+### 修复
+
+- 修复 Node / Python 环境整理被正常目录链接阻断的问题：仅对受管运行时根目录内部的链接逐级解析，检查完整可执行文件路径。
+- 已注册、使用厂商原生安装位置的软件发现多份副本时，保留已安装状态，不能确认的实际路径记录为未知，不再默选第一份副本。
+
+## [2.4.2] - 2026-12-08
+
+### 变更
+
+- 不支持自定义安装目录的软件改用厂商正常安装方式；Chrome 等不再因没有 D 盘安装路径而被阻止。
+- 核心方向从“强制所有软件进入 D 盘”调整为“能指定时优先 D 盘，否则按厂商方式安装”。
+
+### 验证
+
+- 构建容器无 PowerShell，新用例未执行；未声明实机成功。
+
+## [2.4.1] - 2026-12-08
+
+### 修复
+
+- 修复 PowerShell `$Matches` 自动变量冲突、uv 参数互斥、日志中文编码和错误堆栈丢失。
+- 改善重复运行时软件 / 运行环境复用；安装后验证失败单独记录。
+
+### 验证
+
+- 508 项通过、0 失败、3 跳过、22 未运行；63 个 PowerShell 文件解析通过。
+
+## [2.4.0] - 2026-12-08
+
+### 变更
+
+- 轻量减法重构：移除运行时 `APPLY` 确认口令和过度权限门禁，软件选择即开始执行（保留 UAC）。
+- 启动即记日志，覆盖此前“没有任何结果”的启动失败。
+- 普通软件失败后继续其他独立项，并保留准确的最终结果。
+- 修复共享目录权限检查过严、管理员进度回传和软件识别集合变量冲突。
+
+### 验证
+
+- 429 项通过、0 失败、3 跳过、22 未运行。
+
+## [2.3.0] - 2026-12-08
+
+### 新增
+
+- **Genesis**：将软件、运行环境、工具、数据、缓存、临时文件、项目和状态拆分为独立路径。
+- 增加卷身份绑定、已有软件识别、安装阶段准备和桌面接续。
+
+### 验证
+
+- 378 项回归通过；首次 Windows 实机执行被 `D:\apps` 上级目录 ACL 检查阻断，正式日志尚未初始化。
+
+## [2.2.0] - 2026-12-08
+
+### 新增
+
+- **Foundation**：将基础软件、开发环境和重装向导整合；默认软件清单与基础工具选择成形。
+- 采用单一 `DataRoot` 派生 `Programs/Runtime/Cache/Tools` 等目录。
+
+### 说明
+
+- Foundation 部分流程使用厂商默认位置，可能写入 C 盘。
+- 39 项静态归档检查通过；PowerShell 执行与 Windows 实机验收未完成。
+
+## [2.1.0-reinstall.1] - 2026-12-07
+
+### 新增
+
+- 基于 `v2.0.0-rc.2` 源码的重装向导：选择非 C 盘 NTFS 数据根目录，分目录管理程序、运行时、缓存、工具、项目与状态。
+- 独立软件 / 组 / Profile 选择、真实依赖校验、计划摘要与受控 UAC。
+- uv 受管入口与本地 uv/uvx 命令守护。
+
+### 验证
+
+- Linux PowerShell 7.7.0 下各测试套件通过（25 / 28 / 19 / 10 / 16 / 35 / 14 / 5 项），20 项 Windows 原生检查未运行。
+- Windows 11 实机安装、UAC、NTFS 与重启验收未运行。
+
+## [2.0.0-rc.2] - 2026-11-06
+
+- 强化原用户身份边界、同用户 UAC、一次性 nonce、计划 / 状态校验、提权 worker 快照和中断恢复。
+
+## [2.0.0-rc.1] - 2026-11-06
+
+- 引入 Whinset PowerShell 模块和 CLI；软件目录采用稳定 Key 与精确 `Source/ID`。
+- 引入依赖 DAG、计划摘要、UAC worker、可恢复状态和 JSONL 运行日志。
+
+## [1.1.0] - 2026-09-21
+
+- 调整默认 WinUtil 与安装器组合。
+
+## [1.0.0] - 2026-09-21
+
+- 形成 workstation provisioning system（工作站部署系统）。
+
+[未发布]: https://github.com/styayur/whinset/compare/v2.5.3...HEAD
+[2.5.3]: https://github.com/styayur/whinset/releases/tag/v2.5.3
+[2.5.2]: https://github.com/styayur/whinset/releases/tag/v2.5.2
+[2.5.1]: https://github.com/styayur/whinset/releases/tag/v2.5.1
+[2.5.0]: https://github.com/styayur/whinset/releases/tag/v2.5.0
+[2.4.3]: https://github.com/styayur/whinset/releases/tag/v2.4.3
+[2.4.2]: https://github.com/styayur/whinset/releases/tag/v2.4.2
+[2.4.1]: https://github.com/styayur/whinset/releases/tag/v2.4.1
+[2.4.0]: https://github.com/styayur/whinset/releases/tag/v2.4.0
+[2.3.0]: https://github.com/styayur/whinset/releases/tag/v2.3.0
+[2.2.0]: https://github.com/styayur/whinset/releases/tag/v2.2.0
+[2.1.0-reinstall.1]: https://github.com/styayur/whinset/releases/tag/v2.1.0-reinstall.1
+[2.0.0-rc.2]: https://github.com/styayur/whinset/releases/tag/v2.0.0-rc.2
+[2.0.0-rc.1]: https://github.com/styayur/whinset/releases/tag/v2.0.0-rc.1
+[1.1.0]: https://github.com/styayur/whinset/releases/tag/v1.1.0
+[1.0.0]: https://github.com/styayur/whinset/releases/tag/v1.0.0
