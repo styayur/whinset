@@ -1,74 +1,34 @@
-# Recovery guide
+# 重试与日志
 
-## Inspect first
-
-```powershell
-whinset status
-whinset recover
-whinset doctor
-```
-
-Review `state.json` and `operations.jsonl` under the printed run directory. Do not delete state to hide a problem; preserve it for diagnosis.
-
-## Failed package
-
-1. Read the operation error and WinGet exit code.
-2. Check whether the package is actually installed with `whinset plan`.
-3. Restore network/source access or correct the catalog conflict.
-4. Run `whinset recover -Retry`.
-
-Whinset does not silently upgrade/downgrade a pinned version or install a conflicting package.
-
-## Reboot required
-
-- Save work.
-- Restart Windows manually.
-- Do not repeatedly retry in the same boot.
-- Run `whinset recover -Retry` after restart.
-
-## UAC denied
-
-- Run status is `ElevationDenied`.
-- No elevated operation was started by that phase.
-- Review the plan and user/machine changes.
-- Retry and authorize normal Windows UAC if intended.
-
-## WSL or Docker
-
-- Feature activation may require restart.
-- Ubuntu may require first-run user initialization.
-- Docker Desktop may require first-run license/daemon setup.
-- `whinset doctor` can verify later; it does not fix anything.
-
-## Manual removal
-
-Use exact package identity. Example:
+双击 `Run.bat` 后输入 **3** 打开日志目录。先看最近一次的 `session.log`；同目录 `result.json` 的 `Results` 包含软件和配置保存的逐项结果。菜单打不开时运行：
 
 ```powershell
-winget uninstall --id Google.Chrome --exact --source winget
+.\Run.bat -Mode logs
 ```
 
-Feature removal and Docker/WSL removal are manual. Removing Whinset itself does not remove packages, packages' settings or Windows features.
+## 普通失败后
 
-## What is not recoverable automatically
+修正实际错误，例如恢复网络，然后重新双击本版 `Run.bat`。每次正常运行会重新识别已有软件，并检查所选环境，保留可用版本，处理剩余事项。历史任务中写过“失败”不代表现在尚未安装，不必据此先卸载。
 
-- Vendor installer side effects
-- Services/startup/registry/PATH changes made by installers
-- WSL distribution content
-- Docker images, volumes and first-run state
-- Machine policy/security settings changed by external tools
-- User data overwritten outside Whinset's recorded operation
+2.4.1 起修复的 Notepad3 路径识别、Python 参数冲突与已有运行环境整理继续保留；2.4.3 的 fnm/uv 正常版本链接修复也保留。2.5.1 读取已有设置并只维护完整的 `settings.json`，旧配置和旧任务记录留在原处。
 
-Whinset records what it attempted; it does not claim universal rollback.
+## 重启、超时和授权
 
-## RC.2 reconciliation and trust failures
+提示需要重启，或真实安装进程超时尚无法确认结束时，先保存工作并重启 Windows，再运行主入口。同一次 Windows 启动期间重复点击不会绕过该要求，也不会叠加新的安装进程。普通验证或配置失败不会仅因错误文字含有“超时”就被当作安装器超时。
 
-Different-user UAC credentials are unsupported. Retry from the intended account using same-user elevation; never use the alternate administrator's profile as a substitute. A launch failure/crash or invalid/missing worker result is a failure, not UAC denial. Review the structured elevation events and process/native error codes.
+Windows 管理员授权被取消时返回 `4`，重新运行会再次请求正常 UAC（管理员授权弹窗）。若管理员进程结果缺失，先查看本次错误和实际安装器状态；最终结果不会把缺失的执行证据计为成功。
 
-Every package is rechecked against exact identity before execution, including prior successes in a partial run. Before a second installer attempt, inventory is checked again to avoid duplicating an installation that completed despite a transport interruption. A partial elevated phase retains completed records; interrupted/failed work becomes pending. Restart flags are cleared after a boot-ID change and prerequisites are re-evaluated. Do not manually clear a same-boot reboot gate to continue.
+软件安装服务仍不可用时，按结果显示的官方 Microsoft Store 链接安装或更新“应用安装程序”，完成后重新运行。
 
-Atomic writes preserve the previous committed file as `.bak`; an orphan `.tmp-*` is not authoritative. Corrupt JSON and mismatched identity/operation metadata fail closed. Preserve the main file, backup, temporary files and JSONL logs before manual inspection. There is no automatic backup promotion, state repair or power-loss durability guarantee. After resolving installer state manually, use a fresh private state directory if the old state cannot be trusted.
+## 同版本任务接续
 
-Existing directories with foreign writers/owners or reparse paths are rejected. Inspect ACLs manually; Whinset does not take ownership or weaken access controls. Nonce-consumption markers remain under the run directory to reject replay. A new retry creates a fresh nonce; do not remove a marker to replay an old request.
+需要接续指定历史任务时使用：
 
-RC.1 plans include a different version identity and cannot be forced through RC.2 recovery. Preserve their state/logs, run a fresh RC.2 plan and reconcile actual installed packages. No package uninstall or rollback is performed by this transition.
+```powershell
+.\whinset.ps1 recover
+.\whinset.ps1 recover -RunId "实际任务编号" -Retry
+```
+
+用 `status` 查询实际任务编号。此入口保留给同版本任务；升级到 2.5.1 后，正常使用本版 `Run.bat` 或 `apply`，依据当前环境生成新记录。旧 `Start-Whinset.cmd` 和显式 `-DataRoot` 接口继续兼容。
+
+目录实际无法读写、完整设置损坏或磁盘绑定不匹配时，按日志中的具体路径处理。无需为正常已有 `D:\apps` 手工接管共享父目录权限。涉及卸载、系统改动和恢复范围的说明集中在 [README](../README.md#风险与适用边界)。

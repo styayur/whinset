@@ -1,0 +1,215 @@
+{
+  "SchemaVersion": 1,
+  "Scope": "Real setup/readiness functions with mocked native installation, registration and persistence boundaries",
+  "PowerShell": "7.5.4",
+  "Passed": 41,
+  "Failed": 0,
+  "WindowsNative": "NOT RUN",
+  "Tests": [
+    {
+      "Name": "defaults reach one core call with fresh-run and environment choices intact",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "explicit core arguments override settings and every option is forwarded",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "mixed selection deploys core and WUTNet once with shared locations and unified results",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "explicit WUTNet-only CLI selection replaces saved default package choices",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "excluded WUTNet is neither forwarded to WinGet nor deployed separately",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "an ordinary core failure continues independent WUTNet and retains failure",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "cancellation, UAC denial or reboot prevents later capabilities: 3",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "cancellation, UAC denial or reboot prevents later capabilities: 4",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "cancellation, UAC denial or reboot prevents later capabilities: 3010",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "explicit StopAll prevents another capability after an interrupted installer",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "standalone WUTNet InstalledVerified initializes only verified bound storage",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "standalone WUTNet AlreadyVerified initializes only verified bound storage",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "unverified WUTNet Failed cannot claim success or initialize settings",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "unverified WUTNet Blocked cannot claim success or initialize settings",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "unverified WUTNet Unknown cannot claim success or initialize settings",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "unverified WUTNet Installed cannot claim success or initialize settings",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "empty WUTNet results cannot be treated as a verified installation",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "missing WUTNet storage leaves setup incomplete instead of adopting unbound paths",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "a preference failure turns success into a reported configuration failure",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "a preference failure preserves the earlier UAC denial exit code",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "handoff setup does not save or initialize everyday preferences",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "a thrown core error preserves its original details and stops later work",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "native operation objects retain their identity and types through the coordinator",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "session sink receives the exact unified result once including successful and failed items",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "a closed session is not overwritten by another setup",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "explicit legacy DataRoot preserves its existing execution mode",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "first-run WUTNet success preserves bound storage and the full selection when WinGet is unavailable",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "explicit CLI packages are remembered after WinGet failure instead of the saved defaults",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "WinGet unavailability still remembers resolved profile, group, exclusions and stage",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "WinGet unavailability still remembers resolved store filtering",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "an unsupported package-manager host stops before all installation capabilities",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "offline ordinary software request fails before native operations or preference writes",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "empty selection never silently becomes a default package install",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "ready WinGet needs no registration, PATH update or wait",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "unregistered WinGet is repaired once and verified before becoming ready",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "asynchronous registration waits once and verifies actual availability again",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "failed registration reports actionable failure and preserves process diagnostics",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "a successful registration exit alone cannot claim that WinGet is ready",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "an outdated or malformed WinGet version cannot pass readiness",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "a thrown registration error is retained without escaping or pretending success",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "non-Windows readiness returns without probing or changing the machine",
+      "Status": "PASS",
+      "Detail": ""
+    }
+  ]
+}

@@ -1,31 +1,12 @@
-# Shell compatibility
+# 终端入口
 
-PowerShell is the single execution core. `-Json` is the machine-readable interface. JSON uses UTF-8 stdout, including Windows PowerShell 5.1. Human command errors use stderr; JSON errors remain a single stdout object. Callers must also check the process exit code.
+桌面入口固定使用 Windows 自带的 PowerShell 5.1。CLI（命令行接口）可由 `whinset.ps1`、`whinset.cmd` 或实验性 `whinset.sh` / `whinset.nu` 调用同一引擎。
 
-| Shell | Support | Invocation | Coverage |
-| --- | --- | --- | --- |
-| PowerShell 7 | Official | `pwsh -NoProfile -File ./whinset.ps1 version -Json` | Windows CI and local |
-| Windows PowerShell 5.1 | Official | `powershell.exe -NoProfile -File ./whinset.ps1 version -Json` | Windows CI and local |
-| CMD | Official | `whinset.cmd version -Json` | Windows CI and local |
-| Git Bash | Experimental | `bash ./whinset.sh version -Json` | Required Windows CI and local |
-| Nushell | Experimental | `nu --no-config-file ./whinset.nu version -Json` | Local when installed; CI records NOT RUN when unavailable |
-
-CMD, Git Bash and Nushell adapters prefer `pwsh.exe`, falling back to `powershell.exe`. They contain argument forwarding only. They do not implement package installation. Use Git for Windows Bash; WSL Bash is a different environment and is not supported by this adapter.
-
-Examples of literal, single arguments:
-
-```cmd
-whinset.cmd plan -ConfigPath "C:\reviewed files\packages.json" -Offline -Json
+```powershell
+.\whinset.ps1 version -Json
+.\whinset.ps1 apply -Package Git,uv
 ```
 
-```bash
-bash ./whinset.sh resolve 'Google Chrome' -Json
-```
+`-Json` 只在标准输出返回 JSON，调用者同时检查进程退出码。多项软件可用逗号分隔；有空格的路径按所在终端的规则加引号。
 
-```nu
-nu --no-config-file ./whinset.nu resolve 'Google Chrome' -Json | from json
-```
-
-The test suite copies the real CLI under a directory containing spaces and Unicode. It checks JSON parsing, a literal argument containing Unicode, spaces, embedded quotes and a trailing backslash, human stderr, invalid-input exit 2 and successful exit 0. Offline planning is read-only. These tests do not run installers, UAC, reboots or first-run initialization. Shell metacharacters still follow the invoking shell's quoting rules; there is no promise that unquoted `%`, `$`, `&` or similar syntax is literal. For PowerShell array parameters, use native PowerShell/module invocation; other shells should use one selector per invocation or a reviewed profile.
-
-Run `./tests/Run-ShellTests.ps1 -RequireGitBash -EvidencePath <absolute-json-path>` to generate evidence. `-RequireNushell` turns a missing Nushell executable into FAIL. Evidence statuses are PASS, FAIL or NOT RUN; the release acceptance matrix additionally supports BLOCKED and NOT APPLICABLE.
+`tests/Run-ShellTests.ps1` 用真实子进程检查参数、中文路径、JSON 和退出码。Windows 验证入口是 `scripts/Test-GenesisWindows.ps1`；当前版本的实测范围见 [README](../README.md) 和 [验证记录](../VALIDATION.md)。

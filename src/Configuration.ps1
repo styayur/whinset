@@ -1,9 +1,9 @@
-# Pure configuration helpers: safe to dot-source without touching the machine.
+﻿# Pure configuration helpers: safe to dot-source without touching the machine.
 function Read-PackageCatalog {
     param([Parameter(Mandatory)][string]$Path)
     $config = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($null -eq $config -or $config -is [array]) { throw 'Config must be a JSON object.' }
-    $allowedTopLevel = @('SchemaVersion', 'CatalogVersion', 'Profiles', 'Groups', 'Packages')
+    $allowedTopLevel = @('SchemaVersion', 'CatalogVersion', 'Profiles', 'Groups', 'Packages', 'ExistingApplications')
     foreach ($property in $config.PSObject.Properties.Name) {
         if ($property -notin $allowedTopLevel) { throw "Unknown config property: $property" }
     }
@@ -22,7 +22,13 @@ function Read-PackageCatalog {
     $keys = @{}
     $identities = @{}
     $allowedFields = @('Key','Name','Vendor','Id','Source','Architecture','Scope','VersionPolicy','Stage','Category','Groups','Privilege','Dependencies','Conflicts','ExpectedState','Reboot','Recovery','Version')
-    $groups = @('Core', 'Developer', 'AI', 'Engineering', 'Personal')
+    if ($config.SchemaVersion -eq 2) {
+        $allowedFields += 'Deployment'
+        # Keep standalone legacy callers compatible with the same pure rules
+        # as the current catalog, without loading the execution module.
+        . (Join-Path $PSScriptRoot 'Whinset/02-PackageRules.ps1')
+    }
+    $groups = @('Core', 'Developer', 'AI', 'Engineering', 'Personal', 'Optional', 'Foundation')
     foreach ($item in $config.Packages) {
         if ($null -eq $item) { throw 'Package cannot be null.' }
         $requiredFields = @('Key', 'Name', 'Id', 'Source', 'Stage', 'Category', 'Groups')
@@ -65,9 +71,22 @@ function Read-PackageCatalog {
             if ($item.ExpectedState -isnot [string] -or $item.ExpectedState -notin @('installed', 'absent')) { throw "Invalid ExpectedState: $($item.ExpectedState)" }
             if ($item.Reboot -isnot [string] -or $item.Reboot -notin @('never', 'possible', 'required')) { throw "Invalid Reboot: $($item.Reboot)" }
             if ($null -eq $item.Recovery -or $item.Recovery -is [array] -or -not $item.Recovery.PSObject.Properties['Class']) { throw 'Recovery must be an object with Class and instructions.' }
+            if ($item.PSObject.Properties['Deployment']) { $item.Deployment = ConvertTo-WhinsetPackageDeployment -Value $item.Deployment -Key $item.Key }
         }
-        $item
     }
+    if ($config.PSObject.Properties['ExistingApplications']) {
+        if ($config.ExistingApplications -isnot [array]) { throw 'ExistingApplications must be an array.' }
+        foreach ($item in $config.ExistingApplications) {
+            if ($item -isnot [Management.Automation.PSCustomObject] -or -not $item.PSObject.Properties['Key'] -or -not $item.PSObject.Properties['Deployment']) { throw 'Existing application rules require Key and Deployment.' }
+            foreach ($field in @($item.PSObject.Properties.Name)) { if ($field -notin @('Key','Deployment')) { throw 'Unknown existing application property.' } }
+            if ($item.Key -isnot [string] -or $item.Key -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$' -or $keys.ContainsKey($item.Key)) { throw 'Invalid or duplicate existing application key.' }
+            $keys[$item.Key] = $true
+            $deployment = ConvertTo-WhinsetPackageDeployment -Value $item.Deployment -Key $item.Key
+            if ($deployment.LocationRole -ne 'Native') { throw 'Observation-only applications cannot request installation.' }
+        }
+    }
+    # Observation-only definitions never become legacy installation tasks.
+    $config.Packages
 }
 
 function Test-PackageSelected {

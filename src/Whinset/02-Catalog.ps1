@@ -1,10 +1,10 @@
-function Read-WhinsetCatalog {
+﻿function Read-WhinsetCatalog {
     param([Parameter(Mandatory)][string]$Path)
     $fullPath = Resolve-WhinsetAbsolutePath -Path $Path
     if (-not (Test-Path -LiteralPath $fullPath)) { throw "Catalog not found: $fullPath" }
     $config = Get-Content -LiteralPath $fullPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($null -eq $config -or $config -is [array]) { throw 'Catalog must be a JSON object.' }
-    $allowedTop = @('SchemaVersion','CatalogVersion','Profiles','Groups','Packages')
+    $allowedTop = @('SchemaVersion','CatalogVersion','Profiles','Groups','Packages','ExistingApplications')
     foreach ($name in $config.PSObject.Properties.Name) { if ($name -notin $allowedTop) { throw "Unknown catalog property: $name" } }
     if (-not $config.PSObject.Properties['SchemaVersion'] -or $config.SchemaVersion -is [bool] -or $config.SchemaVersion -is [string] -or [int]$config.SchemaVersion -ne 2) { throw 'Whinset catalogs require SchemaVersion 2.' }
     if ($config.CatalogVersion -isnot [string] -or [string]::IsNullOrWhiteSpace($config.CatalogVersion)) { throw 'CatalogVersion must be a nonempty string.' }
@@ -17,7 +17,9 @@ function Read-WhinsetCatalog {
     foreach ($property in $config.Profiles.PSObject.Properties) {
         $profileName = $property.Name.ToLowerInvariant()
         $profile = $property.Value
-        if ($profile.Groups -isnot [array] -or $profile.Groups.Count -eq 0) { throw "Profile '$profileName' must contain a nonempty Groups array." }
+        if ($profile.Groups -isnot [array]) { throw "Profile '$profileName' must contain a Groups array." }
+        if ($profile.Groups.Count -eq 0 -and $profileName -ne 'custom') { throw "Profile '$profileName' must contain a nonempty Groups array." }
+        if ($profileName -eq 'custom' -and $profile.Groups.Count -ne 0) { throw "Profile 'custom' must have an empty Groups array." }
         foreach ($group in $profile.Groups) { if ([string]$group -notin $groups) { throw "Profile '$profileName' refers to unknown group: $group" } }
         if (-not $profile.PSObject.Properties['Description'] -or [string]::IsNullOrWhiteSpace([string]$profile.Description)) { throw "Profile '$profileName' requires a Description." }
         $profiles[$profileName] = [pscustomobject][ordered]@{ Name = $profileName; Groups = @($profile.Groups); Description = [string]$profile.Description }
@@ -25,7 +27,7 @@ function Read-WhinsetCatalog {
     if ($profiles.Count -eq 0) { throw 'At least one profile is required.' }
 
     if ($config.Packages -isnot [array]) { throw 'Packages must be an array.' }
-    $allowedFields = @('Key','Name','Vendor','Id','Source','Architecture','Scope','VersionPolicy','Stage','Category','Groups','Privilege','Dependencies','Conflicts','ExpectedState','Reboot','Recovery','Version')
+    $allowedFields = @('Key','Name','Vendor','Id','Source','Architecture','Scope','VersionPolicy','Stage','Category','Groups','Privilege','Dependencies','Conflicts','ExpectedState','Reboot','Recovery','Version','Deployment')
     $requiredFields = @('Key','Name','Vendor','Id','Source','Architecture','Scope','VersionPolicy','Stage','Category','Groups','Privilege','Dependencies','Conflicts','ExpectedState','Reboot','Recovery')
     $keys = @{}
     $identities = @{}
@@ -88,9 +90,23 @@ function Read-WhinsetCatalog {
             ExpectedState = [string]$item.ExpectedState
             Reboot = [string]$item.Reboot
             Recovery = $item.Recovery
+            Deployment = if ($item.PSObject.Properties['Deployment']) { ConvertTo-WhinsetPackageDeployment -Value $item.Deployment -Key $item.Key } else { $null }
         }
     }
 
+    $existingApplications=@()
+    if ($config.PSObject.Properties['ExistingApplications']) {
+        if ($config.ExistingApplications -isnot [array]) { throw 'ExistingApplications must be an array.' }
+        foreach ($item in $config.ExistingApplications) {
+            if ($item -isnot [Management.Automation.PSCustomObject] -or -not $item.PSObject.Properties['Key'] -or -not $item.PSObject.Properties['Deployment']) { throw 'Existing application rules require Key and Deployment.' }
+            foreach ($field in @($item.PSObject.Properties.Name)) { if ($field -notin @('Key','Deployment')) { throw 'Unknown existing application property.' } }
+            if ($item.Key -isnot [string] -or $item.Key -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$' -or $keys.ContainsKey($item.Key.ToLowerInvariant())) { throw 'Invalid or duplicate existing application key.' }
+            $keys[$item.Key.ToLowerInvariant()]=$true
+            $deployment=ConvertTo-WhinsetPackageDeployment -Value $item.Deployment -Key $item.Key
+            if ($deployment.LocationRole -ne 'Native') { throw 'Observation-only applications cannot request installation.' }
+            $existingApplications += [pscustomobject]@{Key=$item.Key;Deployment=$deployment}
+        }
+    }
     $byKey = @{}
     foreach ($package in $packages) { $byKey[$package.Key.ToLowerInvariant()] = $package }
     foreach ($package in $packages) {
@@ -109,6 +125,7 @@ function Read-WhinsetCatalog {
         Groups = $groups
         Profiles = $profiles
         Packages = @($packages)
+        ExistingApplications = @($existingApplications)
     }
 }
 
@@ -178,16 +195,28 @@ function Test-WhinsetCatalogCycles {
 function Resolve-WhinsetSelection {
     param(
         [Parameter(Mandatory)]$Catalog,
-        [string]$Profile = 'Developer',
+        [AllowEmptyString()][string]$Profile = '',
         [string[]]$Package = @(),
         [string[]]$Exclude = @(),
         [string[]]$Group = @(),
         [switch]$IncludePersonal,
         [switch]$SkipStoreApps
     )
-    $profileKey = $Profile.ToLowerInvariant()
-    if (-not $Catalog.Profiles.Contains($profileKey)) { throw "Unknown profile '$Profile'. Available profiles: $(@($Catalog.Profiles.Keys) -join ', ')" }
-    $groups = @($Catalog.Profiles[$profileKey].Groups)
+    # An explicit package/group request starts empty. A bare invocation retains
+    # the small Minimal preset; explicitly named profiles remain additive.
+    if ([string]::IsNullOrWhiteSpace($Profile)) {
+        $profileKey = if (@($Package).Count -gt 0 -or @($Group).Count -gt 0) { 'custom' } else { 'minimal' }
+    } else {
+        $profileKey = $Profile.Trim().ToLowerInvariant()
+    }
+    if ($profileKey -eq 'custom' -and -not $Catalog.Profiles.Contains('custom')) {
+        # Schema 2 catalogs written before Custom existed remain usable.
+        $profileGroups = @()
+    } else {
+        if (-not $Catalog.Profiles.Contains($profileKey)) { throw "Unknown profile '$Profile'. Available profiles: $(@($Catalog.Profiles.Keys) -join ', ')" }
+        $profileGroups = @($Catalog.Profiles[$profileKey].Groups)
+    }
+    $groups = @($profileGroups)
     foreach ($extraGroup in $Group) {
         $match = @($Catalog.Groups | Where-Object { $_ -ieq $extraGroup })
         if ($match.Count -ne 1) { throw "Unknown group '$extraGroup'. Available groups: $($Catalog.Groups -join ', ')" }
@@ -204,7 +233,8 @@ function Resolve-WhinsetSelection {
         if (-not $groupMatch) { continue }
         if ($SkipStoreApps -and $item.Source -eq 'msstore') { continue }
         $selected[$item.Key.ToLowerInvariant()] = $item
-        $reasons[$item.Key] = 'profile'
+        $profileMatch = @($item.Groups | Where-Object { $profileGroups -contains $_ }).Count -gt 0
+        $reasons[$item.Key] = if ($profileMatch) { 'profile' } else { 'group' }
     }
     foreach ($reference in $Package) {
         $item = Resolve-WhinsetPackageReference -Catalog $Catalog -Reference $reference
@@ -257,7 +287,7 @@ function Resolve-WhinsetSelection {
 }
 
 function Get-WhinsetTopologicalOrder {
-    param([Parameter(Mandatory)][object[]]$Nodes, [string]$GraphName = 'operation graph')
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Nodes, [string]$GraphName = 'operation graph')
     $byId = @{}
     foreach ($node in $Nodes) {
         if (-not $node.Id) { throw "Node without Id in $GraphName." }

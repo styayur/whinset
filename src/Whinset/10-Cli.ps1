@@ -1,3 +1,13 @@
+﻿function Expand-WhinsetSelectorArguments {
+    param([AllowEmptyCollection()][string[]]$Values = @())
+    foreach ($value in $Values) {
+        foreach ($item in @($value -split ',')) {
+            if ([string]::IsNullOrWhiteSpace($item)) { throw 'Empty package/group selectors are invalid; omit the parameter or use Profile Custom for an empty plan.' }
+            Write-Output $item.Trim()
+        }
+    }
+}
+
 function Invoke-Whinset {
     <#
     .SYNOPSIS
@@ -7,7 +17,7 @@ function Invoke-Whinset {
     .EXAMPLE
         whinset plan -Profile Developer
     .EXAMPLE
-        whinset apply -Profile Minimal -AcceptAgreements
+        whinset apply -Profile Minimal
     .EXAMPLE
         whinset doctor -Json
     #>
@@ -15,7 +25,7 @@ function Invoke-Whinset {
     param(
         [Parameter(Position=0)][string]$Command = 'help',
         [Parameter(Position=1)][string]$Topic = '',
-        [string]$Profile = 'Developer',
+        [string]$Profile = '',
         [string[]]$Package = @(),
         [string[]]$Exclude = @(),
         [string[]]$Group = @(),
@@ -23,6 +33,12 @@ function Invoke-Whinset {
         [switch]$SkipStoreApps,
         [string]$Stage = 'Auto',
         [switch]$ConfigureEnvironment,
+        [string]$DataRoot = '',
+        [AllowNull()]$Storage = $null,
+        [string]$SettingsPath = '',
+        [string]$HandoffPath = '',
+        [switch]$AllowSystemInstall,
+        [ValidatePattern('^3\.[0-9]+(?:\.[0-9]+)?$')][string]$PythonVersion = '3.15',
         [switch]$SkipCondaInit,
         [switch]$EnableWsl,
         [switch]$EnableDocker,
@@ -38,6 +54,7 @@ function Invoke-Whinset {
         [string]$ConfigPath = '',
         [string]$StateDirectory = '',
         [string]$RunId = '',
+        [string]$ArtifactDirectory = '',
         [switch]$Retry,
         [Alias('?')][switch]$Help
     )
@@ -47,6 +64,11 @@ function Invoke-Whinset {
     $exitCode = 0
     try {
         if ($commandKey -notin $script:WhinsetAllowedCommands) { throw "Unknown command '$Command'. Run 'whinset help'." }
+        # PowerShell -File/CMD pass comma-separated values as one string, while
+        # an in-process PowerShell invocation can pass a real string array.
+        $Package = @(Expand-WhinsetSelectorArguments -Values $Package)
+        $Exclude = @(Expand-WhinsetSelectorArguments -Values $Exclude)
+        $Group = @(Expand-WhinsetSelectorArguments -Values $Group)
         $badGroups = @($Group | Where-Object { $_ -notin $script:WhinsetAllowedGroups })
         if ($badGroups.Count -gt 0) { throw "Unknown group. Available groups: $($script:WhinsetAllowedGroups -join ', ')" }
         if ($Stage -notin @('Auto','WindowsBase','Development')) { throw 'Stage must be Auto, WindowsBase or Development.' }
@@ -61,7 +83,67 @@ function Invoke-Whinset {
             $global:LASTEXITCODE = 0
             return
         }
+        if ($commandKey -eq 'genesis') {
+            if (-not $Topic) { $Topic = 'inspect' }
+            if ($PlanOnly -and $Topic -eq 'prepare') { $Topic = 'inspect' }
+            if ($DataRoot -or $null -ne $Storage -or $ConfigPath -or $Retry) { throw 'Genesis uses -SettingsPath and -HandoffPath. Legacy DataRoot and executable-plan retry are separate commands.' }
+            $genesis = Invoke-WhinsetGenesis -Verb $Topic -SettingsPath $SettingsPath -HandoffPath $HandoffPath -ArtifactDirectory $ArtifactDirectory -Package $Package -Offline:$Offline -AcceptAgreements:$AcceptAgreements
+            if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $genesis -Depth 60) } else { Write-WhinsetGenesisHuman -Report $genesis }
+            $global:LASTEXITCODE = [int]$genesis.ExitCode
+            return
+        }
+        if ($HandoffPath) { throw '-HandoffPath is only supported by genesis.' }
+        if ($commandKey -eq 'migration') {
+            if ($Topic -and $Topic -notin @('plan','inspect')) { throw 'migration supports plan and inspect. Source software and historical execution plans are never moved or replayed automatically.' }
+            if (-not $SettingsPath) { $SettingsPath = Join-Path (Get-WhinsetRepositoryRoot) 'config\genesis.json' }
+            $migrationSettings = Read-WhinsetGenesisSettings -Path $SettingsPath
+            $migration = Get-WhinsetMigrationReport -LegacyDataRoot $DataRoot -LegacyStateDirectory $StateDirectory -Storage $migrationSettings.Storage
+            if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $migration -Depth 40) } else { Write-WhinsetMigrationHuman -Report $migration }
+            $global:LASTEXITCODE = [int]$migration.ExitCode
+            return
+        }
+        $selectionDefaults=$null
+        $resolvedDesktopSettings=$null
+        if ($SettingsPath) {
+            if ($DataRoot -or $null -ne $Storage) { throw '-SettingsPath cannot be combined with -DataRoot or an inline -Storage object.' }
+            $settings = Read-WhinsetGenesisSettings -Path $SettingsPath
+            $Storage = $settings.Storage
+            $selectionDefaults=$settings.Selection
+            $resolvedDesktopSettings=$settings
+        } elseif ($null -eq $Storage -and -not $DataRoot -and (-not $env:WHINSET_DATA_ROOT -or $env:WHINSET_STORAGE_CONFIG) -and -not ($commandKey -eq 'install-cli' -and $env:WHINSET_INSTALL_ROOT -and -not $env:WHINSET_STORAGE_CONFIG) -and $commandKey -in @('plan','apply','status','recover','doctor','install-cli','foundation','update')) {
+            $settings=Resolve-WhinsetDesktopSettings
+            $Storage=$settings.Storage
+            $selectionDefaults=$settings.Selection
+            $resolvedDesktopSettings=$settings
+        }
+        if ($selectionDefaults -and $commandKey -in @('plan','apply')) {
+            if (-not $Profile -and $Package.Count -eq 0 -and $Group.Count -eq 0) { $Package = @($selectionDefaults.Packages); $Profile = 'Custom' }
+            if (-not $PSBoundParameters.ContainsKey('ConfigureEnvironment')) { $ConfigureEnvironment = [bool]$selectionDefaults.ConfigureEnvironment }
+            if (-not $PSBoundParameters.ContainsKey('SkipCondaInit')) { $SkipCondaInit = [bool]$selectionDefaults.SkipCondaInit }
+            if (-not $PSBoundParameters.ContainsKey('PythonVersion')) { $PythonVersion = [string]$selectionDefaults.PythonVersion }
+        }
+        if ($null -ne $Storage) {
+            $cliStorage = Get-WhinsetStorageLayout -Storage $Storage
+            $Storage = ConvertTo-WhinsetStorageRequest -Storage $cliStorage
+            if (-not $StateDirectory -and $commandKey -in @('apply','status','recover','doctor')) { $StateDirectory = $cliStorage.State }
+        }
+        if ($commandKey -in @('foundation','update') -or ($commandKey -eq 'doctor' -and ($Topic -eq 'foundation' -or 'Foundation' -in $Group))) {
+            if ($ConfigureEnvironment -or $EnableWsl -or $EnableDocker -or $DockerSmokeTest -or $ConfigPath -or $RunId -or $Retry -or $IncludePersonal -or $SkipStoreApps -or $Stage -ne 'Auto' -or $ApplicationsOnly -or $AllowSystemInstall -or $SkipCondaInit) { throw 'Foundation shares storage settings but does not accept development-runtime or saved-run options.' }
+            if (@($Group | Where-Object { $_ -ne 'Foundation' }).Count -gt 0) { throw 'Only -Group Foundation is supported here.' }
+            $verb = $Topic
+            if ($commandKey -eq 'doctor') { $verb = 'doctor' }
+            if ($commandKey -eq 'update') { if (-not $verb) { $verb = 'check' }; $verb = 'update-' + $verb }
+            if (-not $verb) { $verb = 'plan' }
+            if ($PlanOnly -and $verb -in @('apply','update-apply','repair','fetch')) { if ($verb -eq 'update-apply') { $verb = 'update-plan' } else { $verb = 'plan' } }
+            $foundation = Invoke-WhinsetFoundation -Verb $verb -Storage $Storage -DataRoot $DataRoot -StateDirectory $StateDirectory -Profile $Profile -Package $Package -Exclude $Exclude -ArtifactDirectory $ArtifactDirectory -Offline:$Offline -Detailed:$Detailed -AcceptAgreements:$AcceptAgreements -MaxAttempts $MaxAttempts -InstallTimeoutSeconds $InstallTimeoutSeconds
+            if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $foundation -Depth 60) } else { Write-WhinsetFoundationHuman -Report $foundation }
+            $global:LASTEXITCODE = [int]$foundation.ExitCode
+            return
+        }
+        if ($commandKey -eq 'plan' -and 'WUTNet' -in $Package) { throw 'WUTNet is a reviewed script capability, not a WinGet package. Use Start-Whinset.cmd for a combined plan or foundation plan/apply -Package WUTNet with the same -SettingsPath.' }
+        if ($ArtifactDirectory -and $commandKey -ne 'apply') { throw '-ArtifactDirectory is only supported by apply, foundation and update.' }
         if ($PlanOnly -and $commandKey -eq 'apply') { $commandKey = 'plan' }
+        if ($null -eq $Storage -and -not $DataRoot -and $env:WHINSET_DATA_ROOT -and $commandKey -in @('plan','apply')) { $DataRoot = [string]$env:WHINSET_DATA_ROOT }
         if (-not $ConfigPath) { $ConfigPath = Join-Path (Get-WhinsetRepositoryRoot) 'config\packages.json' }
         switch ($commandKey) {
             'version' {
@@ -69,19 +151,34 @@ function Invoke-Whinset {
                 if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $info -Depth 8) } else { Write-Output "Whinset $($info.Version)  PowerShell $($info.PowerShell) $($info.Edition)" }
             }
             'plan' {
-                $plan = New-WhinsetPlan -CatalogPath $ConfigPath -Profile $Profile -Package $Package -Exclude $Exclude -Group $Group -IncludePersonal:$IncludePersonal -SkipStoreApps:$SkipStoreApps -Stage $Stage -ConfigureEnvironment:$ConfigureEnvironment -SkipCondaInit:$SkipCondaInit -EnableWsl:$EnableWsl -EnableDocker:$EnableDocker -DockerSmokeTest:$DockerSmokeTest -ApplicationsOnly:$ApplicationsOnly -MaxAttempts $MaxAttempts -InstallTimeoutSeconds $InstallTimeoutSeconds -Offline:$Offline
+                $plan = New-WhinsetPlan -CatalogPath $ConfigPath -Profile $Profile -Package $Package -Exclude $Exclude -Group $Group -IncludePersonal:$IncludePersonal -SkipStoreApps:$SkipStoreApps -Stage $Stage -ConfigureEnvironment:$ConfigureEnvironment -DataRoot $DataRoot -Storage $Storage -AllowSystemInstall:$AllowSystemInstall -PythonVersion $PythonVersion -SkipCondaInit:$SkipCondaInit -EnableWsl:$EnableWsl -EnableDocker:$EnableDocker -DockerSmokeTest:$DockerSmokeTest -ApplicationsOnly:$ApplicationsOnly -MaxAttempts $MaxAttempts -InstallTimeoutSeconds $InstallTimeoutSeconds -Offline:$Offline
                 if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $plan -Depth 60) } else { Write-WhinsetPlanHuman -Plan $plan -Detailed:$Detailed }
             }
             'apply' {
-                if (-not $AcceptAgreements) { throw 'Review the plan and software/source licenses, then pass -AcceptAgreements to execute.' }
-                $result = Invoke-WhinsetApply -CatalogPath $ConfigPath -Profile $Profile -Package $Package -Exclude $Exclude -Group $Group -IncludePersonal:$IncludePersonal -SkipStoreApps:$SkipStoreApps -Stage $Stage -ConfigureEnvironment:$ConfigureEnvironment -SkipCondaInit:$SkipCondaInit -EnableWsl:$EnableWsl -EnableDocker:$EnableDocker -DockerSmokeTest:$DockerSmokeTest -ApplicationsOnly:$ApplicationsOnly -MaxAttempts $MaxAttempts -InstallTimeoutSeconds $InstallTimeoutSeconds -AcceptAgreements -StateDirectory $StateDirectory
-                $exitCode = [int]$result.ExitCode
+                $applyArguments=@{
+                    CatalogPath=$ConfigPath;Profile=$Profile;Package=$Package;Exclude=$Exclude;Group=$Group
+                    IncludePersonal=[bool]$IncludePersonal;SkipStoreApps=[bool]$SkipStoreApps;Stage=$Stage
+                    ConfigureEnvironment=[bool]$ConfigureEnvironment;DataRoot=$DataRoot;Storage=$Storage
+                    AllowSystemInstall=[bool]$AllowSystemInstall;PythonVersion=$PythonVersion;SkipCondaInit=[bool]$SkipCondaInit
+                    EnableWsl=[bool]$EnableWsl;EnableDocker=[bool]$EnableDocker;DockerSmokeTest=[bool]$DockerSmokeTest
+                    ApplicationsOnly=[bool]$ApplicationsOnly;MaxAttempts=$MaxAttempts;InstallTimeoutSeconds=$InstallTimeoutSeconds
+                    StateDirectory=$StateDirectory
+                }
+                $result=Invoke-WhinsetSetup -Settings $resolvedDesktopSettings -ApplyArguments $applyArguments -ArtifactDirectory $ArtifactDirectory -Offline:$Offline
+                $exitCode=[int]$result.ExitCode
                 if ($Json) {
-                    $errorText = ''
-                    if ($result.PSObject.Properties['Error']) { $errorText = [string]$result.Error }
-                    $output = [ordered]@{ Ok=($exitCode -eq 0); ExitCode=$exitCode; Status=$result.Status; RunId=$result.State.RunId; PlanHash=$result.Plan.PlanHash; RunDirectory=$result.Paths.RunDirectory; LogPath=$result.Paths.EventsPath; State=$result.State; Recovery=(Get-WhinsetRecoveryPlan -State $result.State); Error=$errorText }
+                    $runId='';$hash='';$directory='';$log='';$recovery=$null
+                    if ($result.State) { $runId=[string]$result.State.RunId;$recovery=Get-WhinsetRecoveryPlan -State $result.State }
+                    if ($result.Plan) { $hash=[string]$result.Plan.PlanHash }
+                    if ($result.Paths) { $directory=[string]$result.Paths.RunDirectory;$log=[string]$result.Paths.EventsPath }
+                    $output=[ordered]@{
+                        Ok=$result.Ok;ExitCode=$exitCode;Status=$result.Status;StopAll=$result.StopAll
+                        RunId=$runId;PlanHash=$hash;RunDirectory=$directory;LogPath=$log
+                        State=$result.State;Recovery=$recovery;Results=$result.Results
+                        Error=$result.Error;ErrorDetails=$result.ErrorDetails
+                    }
                     Write-Output (ConvertTo-WhinsetJson -Value $output -Depth 60)
-                } else { Write-WhinsetApplyHuman -Result $result }
+                } else { Write-WhinsetSetupHuman -Result $result }
             }
             'status' {
                 $status = Get-WhinsetStatusObject -StateRoot $StateDirectory -RunId $RunId
@@ -129,7 +226,7 @@ function Invoke-Whinset {
                 }
             }
             'install-cli' {
-                $install = Install-WhinsetCli
+                $install = Install-WhinsetCli -Storage $Storage -DataRoot $DataRoot
                 if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $install -Depth 12) }
                 else {
                     Write-Output "Installed Whinset CLI at $($install.InstallRoot)"
@@ -139,10 +236,15 @@ function Invoke-Whinset {
             }
         }
     } catch {
+        $session=Get-Variable -Name WhinsetSessionLog -Scope Global -ErrorAction SilentlyContinue
+        if ($session -and $session.Value -and -not $session.Value.Closed) {
+            if (Get-Command Write-WhinsetSessionError -ErrorAction SilentlyContinue) { Write-WhinsetSessionError -Context $session.Value -ErrorRecord $_ }
+            else { $session.Value.Errors.Add([pscustomobject]@{Time=[DateTimeOffset]::Now.ToString('o');Message=$_.Exception.Message;Stack=[string]$_.ScriptStackTrace;Position=[string]$_.InvocationInfo.PositionMessage;Category=[string]$_.FullyQualifiedErrorId}) }
+        }
         if ($commandKey -eq 'doctor') { $exitCode = [int]$script:WhinsetExitCodes.Unhealthy }
-        elseif ($commandKey -in @('help','plan','resolve','apply','recover')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
+        elseif ($commandKey -in @('help','plan','resolve','apply','recover','genesis','migration')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
         else { $exitCode = [int]$script:WhinsetExitCodes.OperationFailed }
-        if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value ([ordered]@{ Ok=$false; Command=$commandKey; ExitCode=$exitCode; Error=$_.Exception.Message }) -Depth 12) }
+        if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value ([ordered]@{ Ok=$false; Command=$commandKey; ExitCode=$exitCode; Error=$_.Exception.Message; ErrorDetails=(ConvertTo-WhinsetErrorDetails -ErrorRecord $_) }) -Depth 12) }
         else { [Console]::Error.WriteLine("whinset: $($_.Exception.Message)") }
     }
     $global:LASTEXITCODE = $exitCode

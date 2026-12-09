@@ -1,113 +1,82 @@
-# Whinset CLI reference
+# Whinset CLI — 2.5.1
 
-## Invocation
+CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；普通双击使用见 [README](../README.md)。
 
-```powershell
-whinset <command> [options]
-```
-
-Before installing the command, use `pwsh -NoProfile -File .\whinset.ps1` or `powershell.exe -NoProfile -File .\whinset.ps1`.
-
-CMD uses `whinset.cmd`; Git Bash and Nushell have experimental forwarding adapters. See [shell compatibility](shell-compatibility.md) for quoting, JSON encoding, stderr and exit-code behavior. Different-user UAC credentials are unsupported; see the [security policy](security-model.md).
-
-## Commands
-
-### `plan`
+## 常用命令
 
 ```powershell
-whinset plan [-Profile <name>] [-Package <key-or-id>] [-Exclude <key-or-id>] [-Group <group>] [-Json]
+.\whinset.ps1 help
+.\whinset.ps1 apply -Package "Chrome,Bitwarden,ClashVerge,PowerShell7"
+.\whinset.ps1 apply -Package "Git,uv,WUTNet"
+.\whinset.ps1 plan
+.\whinset.ps1 status
+.\whinset.ps1 doctor
+.\whinset.ps1 install-cli
 ```
 
-Builds the catalog selection, dependency graph, environment snapshot and operation order. `plan` does not create Whinset state or request UAC. It can perform read-only WinGet inventory; add `-Offline` to skip inventory.
+普通 `apply` 与桌面入口调用同一 `Invoke-WhinsetSetup`。直接执行即可；`plan` 留作可选查看。首次使用 `config/genesis.json` 的 D 盘布局与默认六项，之后以保存的 `settings.json` 为准。只有旧 `storage.json`、`development.json` 时自动兼容读取，执行时保存完整设置，旧文件保留。
 
-### `apply`
+显式 `-SettingsPath` 优先于自动发现的设置；不与 `-DataRoot` 或内联 `-Storage` 同用。旧 `-DataRoot` 与 `WHINSET_DATA_ROOT` 按兼容接口规则处理，具体来源顺序见 [配置说明](configuration.md)。
 
-```powershell
-whinset apply [-Profile <name>] [-Package <key-or-id>] [-Exclude <key-or-id>] [-AcceptAgreements] [-Json]
-```
+`-Package`、`-Profile`、`-Group` 可替换保存的选择。`-Package` 使用软件键或精确包 ID；经 CMD 传多项时使用一个逗号分隔字符串。`-ConfigureEnvironment:$false` 等显式 false 值会保留。默认六项仍为 Notepad3、SevenZip、Git、GitHubCLI、fnm、uv。
 
-Rebuilds and validates the plan, runs user-level operations in the current user context, requests UAC once if elevated work remains, and runs all elevated operations in one worker. Apply requires `-AcceptAgreements`.
+## 行为与接口
 
-### `status`
-
-```powershell
-whinset status [-RunId <id>] [-Json]
-```
-
-Shows the latest/selected run, operation statuses, exit code, recovery information and read-only legacy SetupNewPC state.
-
-### `doctor`
-
-```powershell
-whinset doctor [-Json]
-```
-
-Read-only checks for Windows 11, 64-bit process, PowerShell version, WinGet, sources, catalog schema, deterministic plan engine, state compatibility and restart state. Exit code 5 means an unhealthy required capability.
-
-### `resolve`
-
-```powershell
-whinset resolve <query> [-Json]
-```
-
-Shows candidates with stable Key, display name, vendor, exact Source:Id, architecture, scope and privilege. It never installs.
-
-### `recover`
-
-```powershell
-whinset recover [-RunId <id>] [-Retry] [-Json]
-```
-
-Without `-Retry`, prints pending operations and recovery limits. With `-Retry`, loads the saved plan, reconstructs it from the installed catalog, verifies its hash and resumes. A restart-required state in the same boot returns 3010.
-
-### `install-cli`
-
-```powershell
-whinset install-cli
-```
-
-Copies the current reviewed files under `%LOCALAPPDATA%\Whinset\current` and adds that directory to the current user's PATH. No administrator access is needed.
-
-### `version`
-
-```powershell
-whinset version [-Json]
-```
-
-## Common options
-
-| Option | Meaning |
+| 接口 | 用途 |
 | --- | --- |
-| `-Profile` | `Minimal`, `Developer`, `AI`, `Engineering` or `Full` |
-| `-Package` | Exact stable Key or exact Source:Id; repeatable |
-| `-Exclude` | Exact package Key or Source:Id; repeatable |
-| `-Group` | Add a catalog group; repeatable |
-| `-IncludePersonal` | Add the Personal group |
-| `-SkipStoreApps` | Exclude msstore packages |
-| `-Stage` | `Auto`, `WindowsBase` or `Development` |
-| `-ConfigureEnvironment` | Add environment operations |
-| `-SkipCondaInit` | Do not run `conda init powershell` |
-| `-EnableWsl` | Add WSL feature/runtime operations |
-| `-EnableDocker` | Enable WSL and add Docker Desktop |
-| `-DockerSmokeTest` | Run `docker run --rm hello-world` |
-| `-ApplicationsOnly` | Reject system/environment options |
-| `-MaxAttempts` | Package attempt cap, 1-5 |
-| `-InstallTimeoutSeconds` | Installer timeout, 30-14400 seconds |
-| `-Json` | Emit one JSON document |
-| `-Offline` | Skip WinGet inventory in plan mode |
+| `plan` | 查看普通软件计划；`-Offline` 生成离线模板 |
+| `apply` | 准备安装服务，检查当前环境并执行所选项目 |
+| `status` / `recover` | 查看状态与恢复建议；`recover -Retry` 接续同版本任务 |
+| `foundation` / `update` | 独立材料、WUTNet 与更新操作 |
+| `genesis inspect` | 观察环境、已有软件、驱动资料和个人目录映射 |
+| `genesis prepare` | 校验并准备材料，生成 `handoff.json` |
+| `genesis resume` | 检查交接数据并返回当前配置 |
+| `migration plan` | 查看旧布局到新布局的对应关系 |
+| `install-cli` | 把工具副本放到配置的 Cli 目录 |
 
-## Exit codes
+`apply` 支持 WUTNet 与普通软件混选，并统一报告结果。独立 WUTNet 材料操作继续使用 `foundation`；查看混合选择的计划可用桌面 `Run.bat -Mode plan`。材料准备和旧入口是可选功能。
 
-| Code | Meaning |
+```powershell
+.\whinset.ps1 foundation apply -Package WUTNet
+.\whinset.ps1 genesis inspect
+.\whinset.ps1 genesis prepare -Package WUTNet -ArtifactDirectory E:\setup\whinset -Offline
+```
+
+显式执行安装或准备命令即可开始；`-AcceptAgreements` 继续接受以兼容旧脚本。`-Json` 输出一个 JSON 文档，启动日志单独落盘；普通软件 `apply -PlanOnly` / `-WhatIf` 转为计划查看，不执行安装。普通 WinGet 软件安装需要在线来源；已准备好的 WUTNet 材料可离线部署。
+
+WinGet 不可用时共同入口自动请求 App Installer 注册并复查；仍不满足要求时返回环境未就绪结果，给出官方商店入口。
+
+## 再次运行与恢复
+
+正常再次 `apply` 使用新的运行记录，重新检查已装软件和环境。它不会因旧记录失败就重复安装已有软件；成功退出的安装器若随后检查失败，同一次执行也不会再次启动该安装器。
+
+重启要求和真实安装超时会阻止同一次 Windows 启动期间叠加新的安装。先重启 Windows，再运行本版即可继续检查当前状态。
+
+高级同版本恢复：
+
+```powershell
+.\whinset.ps1 recover
+.\whinset.ps1 recover -RunId "实际任务编号" -Retry
+```
+
+从 `status` 取得实际编号。恢复重新检查当前账户、电脑、软件、存储和重启状态。跨版本升级使用本版 `apply` 或 `Run.bat`；旧任务供查看，不跨版本重放。显式旧 `-DataRoot` 调用保留原兼容执行方式。
+
+任务记录默认在 `D:\data\whinset\runs`，启动日志默认在 `D:\data\whinset\logs`。
+
+## 结果、退出码和数据格式
+
+`apply -Json` 保留原有 `State`、`Recovery`、`RunId`、`PlanHash`、路径和退出码字段，并提供统一的 `Results` 数组。普通软件、WUTNet 及配置保存结果都在这里；桌面和 `result.json` 使用相同的逐项结果。软件阶段错误和配置保存错误分别保留，不用后者覆盖前者。
+
+每项可包含 `Phase`（当前阶段）、`InstallationStatus`（安装事实）、`VerificationStatus`（检查结果）、`ErrorDetails`（原始错误详情）。`Status` 与非零退出码规则继续保留。
+
+| 退出码 | 含义 |
 | --- | --- |
-| 0 | Complete |
-| 1 | Operation failed, blocked or incomplete |
-| 2 | Invalid input, invalid plan/catalog or missing agreement |
-| 3 | Compatibility-flow cancellation |
-| 4 | UAC denied / elevation did not start |
-| 5 | Doctor unhealthy |
-| 3010 | Restart required |
+| `0` | 完成 |
+| `1` | 失败或未完成 |
+| `2` | 输入或计划错误 |
+| `3` | 取消 |
+| `4` | UAC 被拒绝 |
+| `5` | 环境未就绪 |
+| `3010` | 需要重启 |
 
-## Tab completion
-
-After `Import-Module .\src\Whinset.psd1` or `install-cli`, completion is registered for the command alias and function. It completes command names, profiles, groups, stages, package keys and exclusions from the current catalog.
+`-MaxAttempts` 范围为 1–5；`-InstallTimeoutSeconds` 为 30–14400 秒。计划数据版本为 3；存储布局、完整设置和状态数据版本为 1；uv 上下文数据版本为 2；软件目录仍为 schema 2。这些版本用于结构兼容检查。风险与执行边界见 [README](../README.md#风险与适用边界)，验证记录见 [VALIDATION](../VALIDATION.md)。

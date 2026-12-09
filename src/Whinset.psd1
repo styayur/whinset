@@ -1,6 +1,6 @@
 @{
     RootModule = 'Whinset.psm1'
-    ModuleVersion = '2.0.0'
+    ModuleVersion = '2.5.3'
     GUID = '64b695de-31d1-4a74-9a31-56b0e4ceb97a'
     Author = 'styayur'
     CompanyName = 'Whinset'
@@ -14,7 +14,6 @@
     AliasesToExport = @('whinset')
     PrivateData = @{
         PSData = @{
-            Prerelease = 'rc.2'
             Tags = @('Windows','Provisioning','WinGet','PowerShell','UAC')
             LicenseUri = 'https://github.com/styayur/whinset/blob/main/LICENSE'
             ProjectUri = 'https://github.com/styayur/whinset'

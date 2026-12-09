@@ -1,9 +1,9 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     Whinset command entry point.
 .DESCRIPTION
-    Run 'whinset help' for usage. Planning is read-only; apply requires explicit agreement and requests UAC once only when the validated plan contains elevated work.
+    Run 'whinset help' for usage. Plan inspects the selected work; apply starts it and requests normal UAC only when administrator permissions are needed.
 #>
 [CmdletBinding()]
 param(
@@ -11,7 +11,7 @@ param(
     [ArgumentCompleter({
         param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters)
         $word = if ($null -eq $wordToComplete) { '' } else { [string]$wordToComplete }
-        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','install-cli','version')) {
+        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration')) {
             if (-not $word -or $candidate -like "$word*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) }
         }
     })]
@@ -20,11 +20,11 @@ param(
     [ArgumentCompleter({
         param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters)
         $word = if ($null -eq $wordToComplete) { '' } else { [string]$wordToComplete }
-        foreach ($candidate in @('Minimal','Developer','AI','Engineering','Full')) {
+        foreach ($candidate in @('Custom','Minimal','Developer','AI','Engineering','Full','Foundation')) {
             if (-not $word -or $candidate -like "$word*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) }
         }
     })]
-    [string]$Profile = 'Developer',
+    [string]$Profile = '',
     [ArgumentCompleter({
         param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters)
         $word = if ($null -eq $wordToComplete) { '' } else { [string]$wordToComplete }
@@ -66,7 +66,7 @@ param(
     [ArgumentCompleter({
         param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters)
         $word = if ($null -eq $wordToComplete) { '' } else { [string]$wordToComplete }
-        foreach ($candidate in @('Core','Developer','AI','Engineering','Personal')) {
+        foreach ($candidate in @('Core','Developer','AI','Engineering','Personal','Optional','Foundation')) {
             if (-not $word -or $candidate -like "$word*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) }
         }
     })]
@@ -82,6 +82,12 @@ param(
     })]
     [string]$Stage = 'Auto',
     [switch]$ConfigureEnvironment,
+    [string]$DataRoot = '',
+    [string]$SettingsPath = '',
+    [string]$HandoffPath = '',
+    [AllowNull()]$Storage = $null,
+    [switch]$AllowSystemInstall,
+    [ValidatePattern('^3\.[0-9]+(?:\.[0-9]+)?$')][string]$PythonVersion = '3.15',
     [switch]$SkipCondaInit,
     [switch]$EnableWsl,
     [switch]$EnableDocker,
@@ -97,17 +103,31 @@ param(
     [string]$ConfigPath = '',
     [string]$StateDirectory = '',
     [string]$RunId = '',
+    [string]$ArtifactDirectory = '',
     [switch]$Retry,
     [Alias('?')][switch]$Help
 )
 $ErrorActionPreference = 'Stop'
 # A stable pipe encoding is part of the -Json contract, including PowerShell 5.1.
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+$cliArguments=@{}
+foreach ($name in $PSBoundParameters.Keys) { $cliArguments[$name]=$PSBoundParameters[$name] }
+$context=$null
+$code=2
+$priorProgress=$env:WHINSET_PROGRESS
 try {
+    . (Join-Path $PSScriptRoot 'scripts\Session-Log.ps1')
+    $context=Start-WhinsetSessionLog -SourceRoot $PSScriptRoot -Purpose ('cli:' + $Command) -Quiet:$Json
+    if ($Json) { $env:WHINSET_PROGRESS='0' } else { $env:WHINSET_PROGRESS='1' }
     Import-Module (Join-Path $PSScriptRoot 'src\Whinset.psd1') -Force -ErrorAction Stop
-    Invoke-Whinset -Command $Command -Topic $Topic -Profile $Profile -Package $Package -Exclude $Exclude -Group $Group -IncludePersonal:$IncludePersonal -SkipStoreApps:$SkipStoreApps -Stage $Stage -ConfigureEnvironment:$ConfigureEnvironment -SkipCondaInit:$SkipCondaInit -EnableWsl:$EnableWsl -EnableDocker:$EnableDocker -DockerSmokeTest:$DockerSmokeTest -ApplicationsOnly:$ApplicationsOnly -MaxAttempts $MaxAttempts -InstallTimeoutSeconds $InstallTimeoutSeconds -AcceptAgreements:$AcceptAgreements -Json:$Json -Offline:$Offline -Detailed:$Detailed -PlanOnly:$PlanOnly -ConfigPath $ConfigPath -StateDirectory $StateDirectory -RunId $RunId -Retry:$Retry -Help:$Help
-    exit $global:LASTEXITCODE
+    # Preserve which settings were explicitly supplied, including switch:$false.
+    Invoke-Whinset @cliArguments
+    $code=[int]$global:LASTEXITCODE
 } catch {
+    if ($context) { Write-WhinsetSessionError -Context $context -ErrorRecord $_ }
     if ($Json) { [ordered]@{ Ok=$false; Command=$Command; ExitCode=2; Error=$_.Exception.Message } | ConvertTo-Json -Depth 8 -Compress } else { [Console]::Error.WriteLine("whinset: $($_.Exception.Message)") }
-    exit 2
+} finally {
+    if ($context) { Stop-WhinsetSessionLog -Context $context -ExitCode $code }
+    if ($null -eq $priorProgress) { Remove-Item Env:WHINSET_PROGRESS -ErrorAction SilentlyContinue } else { $env:WHINSET_PROGRESS=$priorProgress }
 }
+exit $code

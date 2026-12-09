@@ -1,7 +1,15 @@
-function Assert-WhinsetSameUser {
+﻿function Assert-WhinsetSameUser {
     param([Parameter(Mandatory)][string]$OriginalUserSid, [Parameter(Mandatory)][string]$CurrentUserSid)
     if ($OriginalUserSid -ne $CurrentUserSid) {
         throw 'Different-user UAC credentials are unsupported. No worker operations were started. Run as the intended user with same-user elevation.'
+    }
+}
+
+function Assert-WhinsetSameMachine {
+    param([Parameter(Mandatory)]$Plan)
+    $current = Get-WhinsetMachineIdentity
+    if ([string]::IsNullOrWhiteSpace([string]$current.ComputerName) -or [string]$current.ComputerName -ine [string]$Plan.Environment.ComputerName) {
+        throw 'The saved plan belongs to a different computer identity. Review historical evidence and generate a new plan on this Windows installation.'
     }
 }
 
@@ -17,48 +25,76 @@ function Assert-WhinsetStateMatchesPlan {
     }
 }
 
-function Assert-WhinsetPrivatePath {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$UserSid)
-    $full = [IO.Path]::GetFullPath($Path)
-    $cursor = $full
+function Assert-WhinsetPrivateAncestors {
+    param([Parameter(Mandatory)][string]$Path, [string]$UserSid='')
+    # Compatibility name: normal Windows inheritance is accepted in 2.4.
+    # This only checks actual paths, not ancestor owners or access-rule policy.
+    $cursor = Split-Path ([IO.Path]::GetFullPath($Path)) -Parent
     while ($cursor) {
         if (Test-Path -LiteralPath $cursor) {
-            $item = Get-Item -LiteralPath $cursor -Force
-            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Reparse points are unsupported in state paths: $cursor" }
+            $item = Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "The path redirects through a junction or symbolic link: $cursor" }
         }
         $cursor = Split-Path $cursor -Parent
     }
-    $acl = Get-Acl -LiteralPath $full
-    $allowed = @($UserSid,'S-1-5-18','S-1-5-32-544')
-    if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $allowed) { throw "Untrusted state owner: $full" }
-    $writeMask = [Security.AccessControl.FileSystemRights]'Write,Modify,FullControl,Delete,ChangePermissions,TakeOwnership'
-    foreach ($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
-        if ($rule.AccessControlType -eq 'Allow' -and ($rule.FileSystemRights -band $writeMask) -and $rule.IdentityReference.Value -notin $allowed) { throw "State path grants another principal write access: $full" }
-    }
+}
+
+function Assert-WhinsetPrivatePath {
+    param([Parameter(Mandatory)][string]$Path, [string]$UserSid='')
+    # Historical callers use this name for both files and directories. File
+    # access is governed by Windows; ordinary inherited ACLs are not a gate.
+    $full = [IO.Path]::GetFullPath($Path)
+    $item = Get-Item -LiteralPath $full -Force -ErrorAction Stop
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "The path redirects through a junction or symbolic link: $full" }
+    Assert-WhinsetPrivateAncestors -Path $full
 }
 
 function Initialize-WhinsetPrivateRunDirectory {
     param([Parameter(Mandatory)][string]$Path)
-    $sid = [string](Get-WhinsetMachineIdentity).UserSid
-    if (-not (Test-Path -LiteralPath $Path)) {
-        # Check existing ancestors before creation, then remove inherited access on the new run.
-        $cursor = Split-Path ([IO.Path]::GetFullPath($Path)) -Parent
-        while ($cursor) {
-            if ((Test-Path -LiteralPath $cursor) -and ((Get-Item -LiteralPath $cursor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Reparse points are unsupported in state paths.' }
-            $cursor = Split-Path $cursor -Parent
+    # Use inherited permissions. Never rewrite an existing shared directory or
+    # require a special owner. Local multi-user isolation is not claimed.
+    Assert-WhinsetPrivateAncestors -Path $Path
+    if (-not (Test-Path -LiteralPath $Path)) { New-Item -ItemType Directory -Path $Path -Force -ErrorAction Stop | Out-Null }
+    Assert-WhinsetPrivatePath -Path $Path
+    if (-not (Get-Item -LiteralPath $Path -Force -ErrorAction Stop).PSIsContainer) { throw "A file occupies the directory path: $Path" }
+}
+
+function New-WhinsetWorkerSnapshot {
+    param([Parameter(Mandatory)][string]$RunDirectory)
+    $source = Get-WhinsetRepositoryRoot
+    Assert-WhinsetPrivatePath -Path $source
+    $expectedFiles = @{}
+    # The user-selected local source is trusted. Snapshot its fixed engine
+    # directories and freeze hashes so later edits cannot alter this run.
+    foreach ($directory in @('src','config','scripts')) {
+        $sourceDirectory = Join-Path $source $directory
+        $entries = @((Get-Item -LiteralPath $sourceDirectory -Force)) + @(Get-ChildItem -LiteralPath $sourceDirectory -Recurse -Force)
+        foreach ($entry in $entries) {
+            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked files are unsupported in the elevated engine snapshot.' }
+            Assert-WhinsetPrivatePath -Path $entry.FullName
+            if (-not $entry.PSIsContainer) {
+                $relative = $entry.FullName.Substring($source.TrimEnd([IO.Path]::DirectorySeparatorChar).Length + 1)
+                $expectedFiles[$relative] = Get-WhinsetHashFile -Path $entry.FullName
+            }
         }
-        New-Item -ItemType Directory -Path $Path -Force | Out-Null
-        $acl = New-Object Security.AccessControl.DirectorySecurity
-        $acl.SetAccessRuleProtection($true,$false)
-        $acl.SetOwner((New-Object Security.Principal.SecurityIdentifier($sid)))
-        foreach ($principal in @($sid,'S-1-5-18','S-1-5-32-544')) {
-            $identity = New-Object Security.Principal.SecurityIdentifier($principal)
-            $rule = New-Object Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
-            $acl.AddAccessRule($rule)
-        }
-        Set-Acl -LiteralPath $Path -AclObject $acl
     }
-    Assert-WhinsetPrivatePath -Path $Path -UserSid $sid
+    $target = Join-Path $RunDirectory ('engine-' + [guid]::NewGuid().ToString('N'))
+    Initialize-WhinsetPrivateRunDirectory -Path $target
+    foreach ($directory in @('src','config','scripts')) {
+        Copy-Item -LiteralPath (Join-Path $source $directory) -Destination (Join-Path $target $directory) -Recurse
+    }
+    $manifest = @()
+    $copiedFiles = @(Get-ChildItem -LiteralPath $target -File -Recurse)
+    if ($copiedFiles.Count -ne $expectedFiles.Count) { throw 'The elevated engine source changed while being copied.' }
+    foreach ($file in $copiedFiles) {
+        $relative = $file.FullName.Substring($target.Length + 1)
+        if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint -or -not $expectedFiles.ContainsKey($relative)) { throw 'Unexpected file in the elevated engine snapshot.' }
+        $expected = $expectedFiles[$relative]
+        if ((Get-WhinsetHashFile -Path $file.FullName) -cne $expected) { throw "Elevated engine copy verification failed: $relative" }
+        $manifest += [pscustomobject]@{ Path=$relative; Sha256=$expected }
+    }
+    Write-WhinsetJsonFileAtomically -Path (Join-Path $target 'engine-manifest.json') -Value ([ordered]@{ SchemaVersion=1; Version=$script:WhinsetVersion; Files=@($manifest | Sort-Object Path) })
+    return (Join-Path $target 'src\Whinset.ElevatedWorker.ps1')
 }
 
 function Get-WhinsetNativeErrorCode {
@@ -82,5 +118,6 @@ function Assert-WhinsetElevationRequest {
     $age = ([DateTimeOffset]::UtcNow - $created.ToUniversalTime()).TotalSeconds
     if ($age -lt -30 -or $age -gt 600) { throw 'Elevation request is stale or has a future timestamp.' }
     Assert-WhinsetSameUser -OriginalUserSid $Request.OriginalUserSid -CurrentUserSid ([string](Get-WhinsetMachineIdentity).UserSid)
+    Assert-WhinsetSameMachine -Plan $Plan
     Assert-WhinsetStateMatchesPlan -State $State -Plan $Plan
 }

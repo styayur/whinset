@@ -4,7 +4,7 @@ param([switch]$WhatIf, [switch]$AcceptAgreements)
 $setup = @{
     Profile = 'Developer'
     ConfigPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'config\packages.json'
-    Exclude = @('Postman', 'DBeaver')
+    Exclude = @('Postman')
     EnableDocker = $false
     ConfigureEnvironment = $false
     SkipStoreApps = $true

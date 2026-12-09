@@ -1,8 +1,9 @@
-#requires -Version 5.1
-param([string]$EvidencePath = '')
+﻿#requires -Version 5.1
+param([string]$EvidencePath = '', [switch]$PortableOnly)
 # Deterministic security/recovery tests. UAC and operation execution are simulated.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($env:OS -ne 'Windows_NT' -and -not $PortableOnly) { throw 'The full hardening suite requires Windows for real ACL and state-path checks. Use -PortableOnly for the explicitly limited pure-policy subset.' }
 $root = Split-Path $PSScriptRoot -Parent
 $script:WhinsetRoot = $root
 . (Join-Path $root 'src/Configuration.ps1')
@@ -10,6 +11,13 @@ $script:WhinsetRoot = $root
 Get-ChildItem (Join-Path $root 'src/Whinset') -Filter '*.ps1' | Sort-Object Name | ForEach-Object { . $_.FullName }
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('Whinset-hardening-' + [guid]::NewGuid().ToString('N'))
 $results = New-Object Collections.Generic.List[object]
+$portableTests = @(
+    'SID policy accepts identical SIDs and rejects different-user credentials',
+    'Native cancellation uses ERROR_CANCELLED 1223 independent of language',
+    'WSL and Docker graphs isolate machine and original-user operations',
+    'Data root rejects C drive, traversal, network paths and alternate streams',
+    'Plan identity binds the selected data root'
+)
 function Assert($Value, [string]$Message = 'Assertion failed') { if (-not $Value) { throw $Message } }
 function Reject([scriptblock]$Action, [string]$Pattern = '*') {
     $caught = $false
@@ -17,6 +25,10 @@ function Reject([scriptblock]$Action, [string]$Pattern = '*') {
     Assert $caught 'Expected rejection'
 }
 function Test([string]$Name, [scriptblock]$Action) {
+    if ($PortableOnly -and $Name -notin $portableTests) {
+        $results.Add([pscustomobject]@{ Name=$Name; Status='NOT_RUN'; Detail='Requires the full Windows hardening suite; portable mode does not simulate native ACL evidence.' })
+        return
+    }
     try { & $Action; $results.Add([pscustomobject]@{ Name=$Name; Status='PASS'; Detail='' }); Write-Output "PASS $Name" }
     catch { $results.Add([pscustomobject]@{ Name=$Name; Status='FAIL'; Detail=[string]$_ }); Write-Output "FAIL $Name : $_ $($_.ScriptStackTrace)" }
 }
@@ -50,19 +62,52 @@ try {
         Assert ((Get-WhinsetNativeErrorCode (New-Object Exception('cancelled'))) -eq $null)
         Assert ((Get-WhinsetNativeErrorCode (New-Object Exception('wrapped',(New-Object ComponentModel.Win32Exception(5))))) -eq 5)
     }
-    Test 'Private state directory and inherited file ACLs reject foreign writers' {
+    Test 'State with ordinary inherited Authenticated Users Modify remains usable without ACL edits' {
         $f = Fixture
-        Assert-WhinsetPrivatePath $f.Context.Paths.StatePath $sid
-        $acl = Get-Acl $f.Context.Paths.StatePath
-        $foreign = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
-        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($foreign,'Write','Allow')))
-        Set-Acl $f.Context.Paths.StatePath $acl
-        Reject { Assert-WhinsetPrivatePath $f.Context.Paths.StatePath $sid } '*write access*'
+        $acl = Get-Acl -LiteralPath $f.Context.Paths.StatePath
+        $group = New-Object Security.Principal.SecurityIdentifier('S-1-5-11')
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($group,'Modify','Allow')))
+        Set-Acl -LiteralPath $f.Context.Paths.StatePath -AclObject $acl
+        $before = (Get-Acl -LiteralPath $f.Context.Paths.StatePath).Sddl
+        Assert-WhinsetPrivatePath -Path $f.Context.Paths.StatePath -UserSid $sid
+        Assert ((Get-Acl -LiteralPath $f.Context.Paths.StatePath).Sddl -ceq $before) 'Existing file permissions were changed.'
+    }
+    Test 'Existing apps parent with Users Modify permits new runtime directories without ACL edits' {
+        $parent = Join-Path $testRoot 'ordinary-apps'
+        Initialize-WhinsetPrivateRunDirectory -Path $parent
+        $existing = Join-Path $parent 'keep.txt'
+        [IO.File]::WriteAllText($existing,'existing application data')
+        $acl = Get-Acl -LiteralPath $parent
+        $group = New-Object Security.Principal.SecurityIdentifier('S-1-5-32-545')
+        $rule = New-Object Security.AccessControl.FileSystemAccessRule($group,'Modify','ContainerInherit,ObjectInherit','None','Allow')
+        $acl.AddAccessRule($rule)
+        Set-Acl -LiteralPath $parent -AclObject $acl
+        $before = (Get-Acl -LiteralPath $parent).Sddl
+        $child = Join-Path $parent 'runtimes\Node'
+        Initialize-WhinsetPrivateRunDirectory -Path $child
+        Assert (Test-Path -LiteralPath $child -PathType Container)
+        Assert ((Get-Acl -LiteralPath $parent).Sddl -ceq $before) 'The shared parent ACL must not be rewritten.'
+        Assert ((Get-Acl -LiteralPath $child).AreAccessRulesProtected -eq $false) 'A normal child should inherit the existing parent permissions.'
+        Assert ([IO.File]::ReadAllText($existing) -ceq 'existing application data') 'Existing software contents changed.'
+    }
+    Test 'Ordinary shared ancestors are not rejected for delete-child or rename rights' {
+        $parent = Join-Path $testRoot 'ordinary-shared-parent'
+        $child = Join-Path $parent 'state'
+        Initialize-WhinsetPrivateRunDirectory -Path $child
+        $group = New-Object Security.Principal.SecurityIdentifier('S-1-5-11')
+        $acl = Get-Acl -LiteralPath $parent
+        $rule = New-Object Security.AccessControl.FileSystemAccessRule($group,'Delete,DeleteSubdirectoriesAndFiles','None','None','Allow')
+        $acl.AddAccessRule($rule)
+        Set-Acl -LiteralPath $parent -AclObject $acl
+        $before = (Get-Acl -LiteralPath $parent).Sddl
+        Assert-WhinsetPrivatePath -Path $child -UserSid $sid
+        Initialize-WhinsetPrivateRunDirectory -Path $child
+        Assert ((Get-Acl -LiteralPath $parent).Sddl -ceq $before) 'Compatibility checking must not change shared parent permissions.'
     }
     Test 'Worker grant simulation executes once and rejects replay' {
         $f = Fixture; $script:executed = 0
         $r = Invoke-WhinsetElevatedWorker $f.Context.Paths.PlanPath $plan.PlanHash $f.Request.Nonce
-        Assert ($r.ExitCode -eq 0 -and $r.Nonce -eq $f.Request.Nonce)
+        Assert ($r.ExitCode -eq 0 -and $r.Nonce -eq $f.Request.Nonce -and $r.StopAll -is [bool] -and -not $r.StopAll)
         Assert ($script:executed -eq $plan.Operations.Count)
         Reject { Invoke-WhinsetElevatedWorker $f.Context.Paths.PlanPath $plan.PlanHash $f.Request.Nonce } '*already exists*'
         Assert ($script:executed -eq $plan.Operations.Count)
@@ -101,6 +146,21 @@ try {
         foreach ($id in @('system:wsl-features','system:wsl-runtime','system:docker')) { Assert ((@($p.Operations | Where-Object Id -eq $id)[0]).Privilege -eq 'elevated') }
         foreach ($id in @('user:wsl-distribution','user:docker-verify')) { Assert ((@($p.Operations | Where-Object Id -eq $id)[0]).Privilege -eq 'user') }
         Assert ((@($p.Operations | Where-Object Id -eq 'system:docker')[0]).Scope -eq 'machine')
+    }
+    Test 'Data root rejects C drive, traversal, network paths and alternate streams' {
+        foreach ($invalid in @('C:\Whinset','D:\parent\..\Whinset','\\server\share\Whinset','D:\Whinset:stream')) {
+            Reject { Resolve-WhinsetDataRoot -DataRoot $invalid }
+        }
+        Assert ((Resolve-WhinsetDataRoot -DataRoot 'd:/Whinset') -ceq 'D:\Whinset')
+    }
+    Test 'Plan identity binds the selected data root' {
+        $catalogPath = Join-Path $root 'config/packages.json'
+        $first = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -DataRoot 'D:\Whinset-One' -Offline -Environment $environment
+        $second = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -DataRoot 'D:\Whinset-Two' -Offline -Environment $environment
+        Assert ($first.PlanHash -ne $second.PlanHash) 'Different storage targets shared a plan identity.'
+        $modified = ConvertTo-WhinsetJson -Value $first -Depth 60 | ConvertFrom-Json
+        $modified.Request.DataRoot = 'D:\Whinset-Two'
+        Assert (-not (Test-WhinsetPlanTrust -Plan $modified).Valid) 'A request changed independently of its hashed storage identity was accepted.'
     }
     Test 'Interrupted state replacement preserves old valid JSON and backup' {
         $f = Fixture; $path = $f.Context.Paths.StatePath
@@ -154,27 +214,35 @@ try {
         $req = Read-WhinsetJsonFile $script:launchPaths.ElevationRequestPath
         $nonce = $req.Nonce
         if ($script:launchMode -eq 'wrong-nonce') { $nonce = '0' * 32 }
-        $r = [pscustomobject]@{ SchemaVersion=1; RunId=$plan.RunId; PlanHash=$plan.PlanHash; Nonce=$nonce; ExitCode=0; Error='' }
+        $r = [pscustomobject]@{ SchemaVersion=1; RunId=$plan.RunId; PlanHash=$plan.PlanHash; Nonce=$nonce; ExitCode=0; StopAll=$false; Error='' }
+        $processExit = 0
+        if ($script:launchMode -eq 'stop-all') { $r.StopAll = $true; $r.ExitCode = 1; $processExit = 1 }
+        if ($script:launchMode -eq 'missing-stop') { $r.PSObject.Properties.Remove('StopAll') }
+        if ($script:launchMode -eq 'invalid-stop') { $r.StopAll = 'false' }
+        if ($script:launchMode -eq 'stop-with-success') { $r.StopAll = $true }
         Write-WhinsetJsonFileAtomically $script:launchPaths.ElevatedResultPath $r
-        return [pscustomobject]@{ ExitCode=0 }
+        return [pscustomobject]@{ ExitCode=$processExit }
     }
-    foreach ($mode in @('grant','deny','launch-failure','crash','missing','wrong-nonce')) {
+    foreach ($mode in @('grant','deny','launch-failure','crash','missing','wrong-nonce','stop-all','missing-stop','invalid-stop','stop-with-success')) {
         Test "Elevation transport simulation: $mode" {
             $f = Fixture; $script:launchPaths = $f.Context.Paths; $script:launchMode = $mode
             $r = Invoke-WhinsetElevation $plan $script:launchPaths
-            if ($mode -eq 'grant') { Assert ($r.Granted -and $r.Result -and $r.ExitCode -eq 0) }
+            if ($mode -eq 'grant') { Assert ($r.Granted -and $r.Result -and $r.ExitCode -eq 0 -and -not $r.Result.StopAll) }
+            elseif ($mode -eq 'stop-all') { Assert ($r.Granted -and $r.Result -and $r.ExitCode -eq 1 -and $r.Result.StopAll) }
             elseif ($mode -eq 'deny') { Assert ($r.Denied -and -not $r.Granted) }
             elseif ($mode -eq 'launch-failure') { Assert (-not $r.Denied -and -not $r.Granted) }
             else { Assert ($r.Granted -and -not $r.Result -and $r.Error); if ($mode -eq 'crash') { Assert ($r.ExitCode -eq 42) } }
         }
     }
 } finally {
-    if ($EvidencePath) { Write-WhinsetJsonFileAtomically $EvidencePath ([ordered]@{ SchemaVersion=1; Suite='deterministic hardening; simulated UAC and operations'; PowerShellVersion=$PSVersionTable.PSVersion.ToString(); Results=@($results.ToArray()) }) }
+    if ($EvidencePath) { Write-WhinsetJsonFileAtomically $EvidencePath ([ordered]@{ SchemaVersion=1; Suite='deterministic hardening; simulated UAC and operations'; PortableOnly=[bool]$PortableOnly; WindowsFilesystemChecks=$(if ($PortableOnly) { 'NOT_RUN' } else { 'Executed by the full Windows suite' }); PowerShellVersion=$PSVersionTable.PSVersion.ToString(); Results=@($results.ToArray()) }) }
     $resolved = [IO.Path]::GetFullPath($testRoot)
     $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
     if ($resolved.StartsWith($temp,[StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -like 'Whinset-hardening-*') { Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue }
 }
 $failed = @($results | Where-Object Status -eq 'FAIL').Count
-Write-Output "$($results.Count - $failed) passed; $failed failed"
+$passed = @($results | Where-Object Status -eq 'PASS').Count
+$notRun = @($results | Where-Object Status -eq 'NOT_RUN').Count
+Write-Output "$passed passed; $failed failed; $notRun not run"
 if ($failed) { exit 1 }
 exit 0

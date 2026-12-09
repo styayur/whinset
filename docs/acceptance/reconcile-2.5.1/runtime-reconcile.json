@@ -1,0 +1,70 @@
+{
+  "SchemaVersion": 1,
+  "Suite": "Runtime reconciliation: real offline uv plus portable Node and failure-state fixtures",
+  "PowerShellVersion": "7.5.4",
+  "NativeUvVersion": "uv 0.13.9 (x86_64-unknown-linux-gnu)",
+  "LocalPythonFixtureVersion": "3.12.16",
+  "WindowsNativeAcceptance": false,
+  "Results": [
+    {
+      "Name": "Storage does not inject a Python preference or overwrite user policy",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Only an identified old managed process value is removed",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A working Node default is reused without install, network inventory or default changes",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Missing Node default reuses an already installed version and repairs only the default",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A broken existing Node reports verification failure and is not replaced",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Node is installed only when local inventory is empty, and timeout remains unknown",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Python installer success does not assert installed when discovery cannot locate it",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Real uv reproduces the old conflict and accepts managed flags without forced preference",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Real uv reuses local Python and repairs only missing command entries offline",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Real Python reconciliation repeated with ready entries executes no install command",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Real uv parameter errors remain discovery failures and do not trigger installation",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Real uv preserves a broken existing managed interpreter without attempting reinstall",
+      "Status": "PASS",
+      "Detail": ""
+    }
+  ]
+}

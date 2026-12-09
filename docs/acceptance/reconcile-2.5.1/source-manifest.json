@@ -1,0 +1,421 @@
+{
+  "Release": "v2.5.1",
+  "Files": [
+    {
+      "Path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "Sha256": "e2378a0dbd00d3e41bd69a9d4d8bf7d938beca7709b9b8822b4110a0f254a2a7"
+    },
+    {
+      "Path": ".github/ISSUE_TEMPLATE/config.yml",
+      "Sha256": "26db0dad6a6115e68fdd54c77d8f741bf0aea86e313841832f1991046d7cf48c"
+    },
+    {
+      "Path": ".github/ISSUE_TEMPLATE/feature_request.yml",
+      "Sha256": "b1ae32691beb1b05e48e168205301fa7026545dcdd2975c2459d2911ce93e300"
+    },
+    {
+      "Path": ".github/dependabot.yml",
+      "Sha256": "35331685092004f31766c2eac7cab5bf1ae2ed3ed3807158a250aa75289ab5d2"
+    },
+    {
+      "Path": ".github/pull_request_template.md",
+      "Sha256": "ac93505822718795b127a7f03e26d8c2cb03c2e562ec537234d0beffc34bdb24"
+    },
+    {
+      "Path": ".github/workflows/disposable-integration.yml",
+      "Sha256": "f137e31b341e1a09a350c5941a4d3017499743ae325285c6343b734803b292d7"
+    },
+    {
+      "Path": ".github/workflows/native-automerge.yml",
+      "Sha256": "d57bece575d4591afd671b46df5c66d98c06c0acd37d08bdbe42f8f7298ac08e"
+    },
+    {
+      "Path": ".github/workflows/release.yml",
+      "Sha256": "1aab5e9bfcbd83d62c54ff42a8d82089bf35e07500eac72025a86bab74234aa0"
+    },
+    {
+      "Path": ".github/workflows/test.yml",
+      "Sha256": "3c474e83637e5bd7eda35f2f6bf6accdb01dad2aa0f0fc0d66e30aeb21c4f6f6"
+    },
+    {
+      "Path": ".nojekyll",
+      "Sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "Path": "Install-Applications.WithConfirmation.ps1",
+      "Sha256": "7c7c3d1054c38dde4586dddaa54705c5f55cc562d725e34e76355e09e5328b31"
+    },
+    {
+      "Path": "Open-DevShell.cmd",
+      "Sha256": "e78181ad75ee92d97dfffdb73327d6fb73b9bbf2414671fee2a46e36137f743f"
+    },
+    {
+      "Path": "Prepare-Whinset.cmd",
+      "Sha256": "2e38dcc2906ad9ba44b2a1b532b1bdf797a766071be2d19fc631bff513fed28f"
+    },
+    {
+      "Path": "Run.bat",
+      "Sha256": "6bae920c958dc1f758685658110f235f210c7aaee6ae570c193ee708bb0a1987"
+    },
+    {
+      "Path": "SetupNewPC_Optimized.ps1",
+      "Sha256": "4c3b5d2c46302fd024f17dfccea1b02b0c1bd526cb62e26ea95ca3efa6782c25"
+    },
+    {
+      "Path": "Setupnewpc.ps1",
+      "Sha256": "91ba05405505cd98e0b29281918bf9900be537aa45b604dfbdef4780f6fc9be6"
+    },
+    {
+      "Path": "Start-Whinset.cmd",
+      "Sha256": "eb570bbad394d15264d3f0a65e1e9f9bb7386734be686f757f3cfa2a6a51005d"
+    },
+    {
+      "Path": "bootstrap/beatwin.template.txt",
+      "Sha256": "067846d371f715e25a699aad0b011b9342037b7157e9ff3f018bf13925f9f121"
+    },
+    {
+      "Path": "config/foundation.json",
+      "Sha256": "34096709d40d8f161c3bae851f213da95055b4db078924abcd7d0180c94c2c5d"
+    },
+    {
+      "Path": "config/genesis.json",
+      "Sha256": "d5301fed5651096afa89001ea0d8df7dc089668d25a46ba1267d4c8d53a6d8d7"
+    },
+    {
+      "Path": "config/packages.json",
+      "Sha256": "f1ed7f70df7ac43276b62dbcfdb298c285d425b3b5e5be7e63832959d0a8c42b"
+    },
+    {
+      "Path": "config/reinstall.json",
+      "Sha256": "5ace763a1425ec6d991bce36bf9d323043c1c0bac9a66c875496eab941c90f10"
+    },
+    {
+      "Path": "examples/Setup-MyPC.ps1",
+      "Sha256": "67a14283e2c2907602b8407a2f2bfb45d59ce5e7d63899c82479d2af2d832f2a"
+    },
+    {
+      "Path": "examples/whinset-developer.ps1",
+      "Sha256": "50c53a64208391fc622b1a7d40f9295ddfb051475a7806ee35899aa14e66cbe4"
+    },
+    {
+      "Path": "index.html",
+      "Sha256": "118de539f54d6e2e8a1b69651173bede543552a93d78bf5556ba9d1d75c4c2e3"
+    },
+    {
+      "Path": "legacy/README.md",
+      "Sha256": "989e2db4d4392b5ccfdd68f61e7f36b7111128df10828bc064ddb676dca8b066"
+    },
+    {
+      "Path": "legacy/SetupNewPC.Development.dsc.yaml",
+      "Sha256": "76e218c94f10ddd0ecd49d2170213a5b0386fcac4ef665288e95b9d7c9fb0001"
+    },
+    {
+      "Path": "legacy/SetupNewPC.WinBase.dsc.yaml",
+      "Sha256": "84de625683336d88c740f4d28107834127ffa378af52ece8c973c7880ac6fe8c"
+    },
+    {
+      "Path": "legacy/installfirsttwoapplications.txt",
+      "Sha256": "e99ff8ebf7a779c07ff5196e65a51b14c9da8ae1643d031fefd77b4bbe4daf72"
+    },
+    {
+      "Path": "legacy/\u4f7f\u7528\u8bf4\u660e_PS1\u4e0eDSC.pdf",
+      "Sha256": "8cf3349746e8f7921a0c6e2322c016d2841feb8979cb0e2691ed6b1dc0c0d6e5"
+    },
+    {
+      "Path": "legacy/\u4f7f\u7528\u8bf4\u660e_PS1\u4e0eDSC.txt",
+      "Sha256": "28952a1ac22b691d429ca71f5e9d728b9a895134c3eb23ffa1b71ca8bd8e7909"
+    },
+    {
+      "Path": "scripts/Bootstrap.ps1",
+      "Sha256": "4d00757880402ecd1c6fdef00b0ba98d741fb44d53864ca53786865fdcacb2bd"
+    },
+    {
+      "Path": "scripts/Build-Release.ps1",
+      "Sha256": "7c68ad33512cac2249771d0e3763819729340ab29cf5ae5d09fe523d5e56a93d"
+    },
+    {
+      "Path": "scripts/Enable-Pnpm.ps1",
+      "Sha256": "8350dfe4f6883acd0801e293961f7485f35a7fdad0fe4fff1ece4c524010dd04"
+    },
+    {
+      "Path": "scripts/Invoke-ManagedUv.ps1",
+      "Sha256": "0dd365d853bd6a72e18f377c44337a659e8f449fd4942fe5b1d16f4cec758a67"
+    },
+    {
+      "Path": "scripts/Open-DevShell.ps1",
+      "Sha256": "b54050d59ec6cea71a3bceef540b296da6a270d152cea2fbf1532f36ea41f086"
+    },
+    {
+      "Path": "scripts/Pack-DeterministicZip.py",
+      "Sha256": "cb6742e88293030ae6c4e533c099d79f51c73cfe7bde7ec86d4cc6e6b8d3bb5a"
+    },
+    {
+      "Path": "scripts/Prepare-Genesis.ps1",
+      "Sha256": "f7eca51ff0783cfc0b9abfedfc96f91391f9a6e22f617389e428fd03baced7dc"
+    },
+    {
+      "Path": "scripts/Session-Log.ps1",
+      "Sha256": "48309d99485b025c183a8170a3bbec405758906943e2b385b74f8641613084cb"
+    },
+    {
+      "Path": "scripts/Start-FoundationWizard.ps1",
+      "Sha256": "db7a8a6b0711ff673a924fe29b4ad2ee1cbdce4ef1ab50babdba98fada0730ad"
+    },
+    {
+      "Path": "scripts/Start-GenesisWizard.ps1",
+      "Sha256": "ad291b1d02fc59c8579cb7d9b328cf639360c80c0d2e34f0fed3c191d4bf1aa4"
+    },
+    {
+      "Path": "scripts/Start-Reinstall.ps1",
+      "Sha256": "c03d07f279d23bf46a04443677108269963a7024ea1b00d3e87ffee8d4c7c6f8"
+    },
+    {
+      "Path": "scripts/Start-Whinset.ps1",
+      "Sha256": "2339f5b058b279c49adcd2099d9c47f2608124868bef38d98eeb1729647d511c"
+    },
+    {
+      "Path": "scripts/Test-GenesisWindows.ps1",
+      "Sha256": "bb5622690545c40eaca0195f4c110de2b0241e03783ada6c9e3669e0ef95c914"
+    },
+    {
+      "Path": "src/Configuration.ps1",
+      "Sha256": "e63f530d9aa66f373a6c44a217a55eedbba871785b15e1ce8db975ac51614e67"
+    },
+    {
+      "Path": "src/SetupNewPC.Core.ps1",
+      "Sha256": "6ca0e32f006a9fc35c77fb1ab4668db246ba95c101fff3360ab50c1d162539b8"
+    },
+    {
+      "Path": "src/Whinset/00-Constants.ps1",
+      "Sha256": "2f944e167b61d71089ebe0c6cf7320bc05ddd0ad9043d7c4641a9c548a022b57"
+    },
+    {
+      "Path": "src/Whinset/01-Utilities.ps1",
+      "Sha256": "81579189473928972098746c71747711832e32bb07834b7e40b07ccd7bda792c"
+    },
+    {
+      "Path": "src/Whinset/02-Catalog.ps1",
+      "Sha256": "7094f89a5153b460902bc89c8b6a3266eee34bdbcbe5a438079c64147870534b"
+    },
+    {
+      "Path": "src/Whinset/02-PackageRules.ps1",
+      "Sha256": "b2aa528b8b6ef9fd03a1c62ab7e41cfb5f6be630a7c7e1e25a95ffd37150a3de"
+    },
+    {
+      "Path": "src/Whinset/03-Discovery.ps1",
+      "Sha256": "7e4bf4cb87897192bd735424226232558163453fef8b897b3db3c2f0a413bc86"
+    },
+    {
+      "Path": "src/Whinset/03-Environment.ps1",
+      "Sha256": "50e8e29d95986c1c804860e25b80b049e1587959cc2ee7202e58c3654bab522e"
+    },
+    {
+      "Path": "src/Whinset/03-Readiness.ps1",
+      "Sha256": "35cc78d4af77f3cc53efa5dafd32ae2b1cd53f097b45d68b32be34a8a61ac533"
+    },
+    {
+      "Path": "src/Whinset/03-Reconcile.ps1",
+      "Sha256": "67a25b3fb5f2afb517ba6b13d999baee1e777c237ec80448365297d51c15a4b6"
+    },
+    {
+      "Path": "src/Whinset/03-Storage.ps1",
+      "Sha256": "6bf5c9c03a6e100f3329e1edceb2f5c33788a6538d6a1d51442f59063adeb25d"
+    },
+    {
+      "Path": "src/Whinset/04-Security.ps1",
+      "Sha256": "b01194c7456f361f6cd91b8988e282495cbe5ca42d9fcdab0d8d35a458d9a59a"
+    },
+    {
+      "Path": "src/Whinset/04-State.ps1",
+      "Sha256": "af5f263fdfb95001c251774436d60d528e9878de0864942b90e66eeeac22b949"
+    },
+    {
+      "Path": "src/Whinset/05-Plan.ps1",
+      "Sha256": "375e2aae3eaffc0a3f3116691ecacda449a128ec0880bd7e439fdf2ce0e50c80"
+    },
+    {
+      "Path": "src/Whinset/06-Runner.ps1",
+      "Sha256": "b9c5797f60c049e7fc9e3529d9754933ca8d2e1d8650c5808c1e3e57079d502e"
+    },
+    {
+      "Path": "src/Whinset/06-Runtimes.ps1",
+      "Sha256": "bcd92f0f2d38e60459d83b8b84724e4cc08d97bf85132b3be74aae395bbc8714"
+    },
+    {
+      "Path": "src/Whinset/07-Apply.ps1",
+      "Sha256": "71b5361d9b43117c32071a1d4fc80793997a1c3de21940921f97fd3964211cf2"
+    },
+    {
+      "Path": "src/Whinset/08-Format.ps1",
+      "Sha256": "325c84653e0c3eeb697f815762eb1f028cb26d9e3738020ada453fa82bfa4012"
+    },
+    {
+      "Path": "src/Whinset/08-Foundation.ps1",
+      "Sha256": "8b5f1283f938ebcbee2c1818f7e864ae5d94fb222ae7f174e834abbac5ad9c3c"
+    },
+    {
+      "Path": "src/Whinset/09-Genesis.ps1",
+      "Sha256": "a14897ba0240820f8f9189be1068308c01ad5314afd026cf65539bbc48304c1f"
+    },
+    {
+      "Path": "src/Whinset/09-Help.ps1",
+      "Sha256": "e0bc03c8ef740d175caa475bc043125a3a119bdf52c568ad0a094813ba1cae12"
+    },
+    {
+      "Path": "src/Whinset/09-Migration.ps1",
+      "Sha256": "e0f6d485ade8abdee98aa118f50e50ee37661972c9e27502d101f72482890228"
+    },
+    {
+      "Path": "src/Whinset/09-Setup.ps1",
+      "Sha256": "2e15da7a5637b231017469720c25347595fc426b8f44af1919d011fc26d3a7df"
+    },
+    {
+      "Path": "src/Whinset/10-Cli.ps1",
+      "Sha256": "536d20614ac52be558e9b58804459aa31ed1b2fa4c695deed617fc3091786d18"
+    },
+    {
+      "Path": "src/Whinset.ElevatedWorker.ps1",
+      "Sha256": "6ad4085492e55d3ad04701041ac2804c14996b72f91b1f11502390ef91e9e6ff"
+    },
+    {
+      "Path": "src/Whinset.psd1",
+      "Sha256": "c925f85a0bd28171c1ecc911321cb046f78c320d75d1f790d10c9866eab84cbc"
+    },
+    {
+      "Path": "src/Whinset.psm1",
+      "Sha256": "cf2dbfc55d5db7b98e2c954edf2cd8f3de8a7e78a41890ac11b4d21440380202"
+    },
+    {
+      "Path": "tests/Hold-WhinsetMutex.ps1",
+      "Sha256": "09d0c000605fdbe3517cf6eb1339a0e28bcbae6e07556c9e740bf1fb3177f468"
+    },
+    {
+      "Path": "tests/Run-DisposablePackageTest.ps1",
+      "Sha256": "738b93b501b289dc879c3cc3642384d2788a47142e81d9ca631dd8a59c8b2878"
+    },
+    {
+      "Path": "tests/Run-ExecutionRegressionTests.ps1",
+      "Sha256": "c9e80bbc5b2035992c52fb622ebf5a6d45df06c598b08f1c65726e516a53a918"
+    },
+    {
+      "Path": "tests/Run-FoundationTests.ps1",
+      "Sha256": "5a5eb79fdef3b94dbbf7695cbe7d483b09402c2d02ee4d5075b5320364bf4780"
+    },
+    {
+      "Path": "tests/Run-FreshSetupTests.ps1",
+      "Sha256": "aeabe958efed5abac5828434d230946f65bf52145eb99ef462e8a37eca313313"
+    },
+    {
+      "Path": "tests/Run-GenesisDiscoveryTests.ps1",
+      "Sha256": "181a658ad06d07e869458fa8e2557c1906945b3f1fbfa621106fb21929f22b43"
+    },
+    {
+      "Path": "tests/Run-GenesisPlanTests.ps1",
+      "Sha256": "cd404add51a014103bb8b940fcda3d2d98ea6ee94c7f141fa17c9b079e8c6687"
+    },
+    {
+      "Path": "tests/Run-GenesisSecurityTests.ps1",
+      "Sha256": "13c396b695e9d563ba32eaec26f675218dd186b0fbc2266212ed4d2162ca0705"
+    },
+    {
+      "Path": "tests/Run-GenesisStorageTests.ps1",
+      "Sha256": "eefee2d759f7ffb1207e1fc26ba0d77bf2ec601cbcfffcc2af71773a7e159a9e"
+    },
+    {
+      "Path": "tests/Run-GenesisWorkflowTests.ps1",
+      "Sha256": "494363fe92573a17d2f972dd5af1304778af03567baeb4a01d8f9d402c21aa8b"
+    },
+    {
+      "Path": "tests/Run-HardeningTests.ps1",
+      "Sha256": "1443b534c286ce3254bdab167e396d929f4f5babe6da678670ea87ec76a3519a"
+    },
+    {
+      "Path": "tests/Run-LightExecutionTests.ps1",
+      "Sha256": "e94969c072978f909da88c7229cf824a763a97799a6b1be6a06013fe392f3aef"
+    },
+    {
+      "Path": "tests/Run-LightLauncherTests.ps1",
+      "Sha256": "59b5aeb492a1b9eef2fe2f5406dedea3410816a831ac5ef15c9e8ba4de7ed999"
+    },
+    {
+      "Path": "tests/Run-PackageRulesTests.ps1",
+      "Sha256": "985e1a75b5459ec907f6710da4c1e083e628196111a216905754c19f711a276b"
+    },
+    {
+      "Path": "tests/Run-ReconcileRuntimeTests.ps1",
+      "Sha256": "886d164cb19309083851e4b902ad59d86ed9ac1e4d70dc2dc73cf1519a4f077c"
+    },
+    {
+      "Path": "tests/Run-ReconcileTests.ps1",
+      "Sha256": "adfc6dad7fb6f77796ca86a82a3ede7c30c6c1228f798d7c6995466ff91f9d32"
+    },
+    {
+      "Path": "tests/Run-ReinstallWizardTests.ps1",
+      "Sha256": "9e229f47ffca24c14a0531dda94e1feb4610f42266c28c45d1a2a1751bfd44ec"
+    },
+    {
+      "Path": "tests/Run-RuntimeLinkTests.ps1",
+      "Sha256": "20da9d9e6e341f539b9605cf8d32b64509768de7a6cb98b45dacbdac375630c7"
+    },
+    {
+      "Path": "tests/Run-SelectionRegressionTests.ps1",
+      "Sha256": "466c9f9e69d500df20022b0f741015845a01ae79ab64c58c04b47cb8496ea21c"
+    },
+    {
+      "Path": "tests/Run-SetupTests.ps1",
+      "Sha256": "bf4a12c4280ca7ac91e321a343aae0d5839a2b1616085d3c22ca1893104b406f"
+    },
+    {
+      "Path": "tests/Run-ShellTests.ps1",
+      "Sha256": "b0879b1c778792ffed20c0812c6a6435b7d07e29e7d7ffddf99f130c2326d82c"
+    },
+    {
+      "Path": "tests/Run-StorageRegressionTests.ps1",
+      "Sha256": "ff3aa89f879cbb2c39d6459bd7d6be40a52d198b248d186bc23bdf3baefa368f"
+    },
+    {
+      "Path": "tests/Run-Tests.ps1",
+      "Sha256": "03c5e120009cab9ad4a907b4d3231e92014dfb0d4910960d7a3e29257d80b58c"
+    },
+    {
+      "Path": "tests/Run-UvGuardTests.ps1",
+      "Sha256": "4212547e98060b8004f5bf117f7246e7e710a84cedb6fbab95dbe3dc8272ea1f"
+    },
+    {
+      "Path": "tests/Run-WhinsetTests.ps1",
+      "Sha256": "94a0f74f72bfbe3c0b0829b15ad8f7fca1ed25e5f9080de7652b0d1cdd0ea3e4"
+    },
+    {
+      "Path": "tests/VM-CHECKLIST.md",
+      "Sha256": "19a03accb95f6975e172d095a6525ee0a8e0b6239988af5cff5d92cf4d041c34"
+    },
+    {
+      "Path": "tests/Verify-FoundationBundle.py",
+      "Sha256": "4e087d3df05c6e408fa45e4eefe972e6787b11602a789492cf7eb21844618bff"
+    },
+    {
+      "Path": "tests/Verify-GenesisBundle.py",
+      "Sha256": "03293265d77fda41817624e2561e66a03ef3bb0fdd8dda52802292184a371617"
+    },
+    {
+      "Path": "tests/Verify-LightBundle.py",
+      "Sha256": "6cb60b847faa28d68e97c8ede89b9623c4afceae81e93bf430639b17585ea7da"
+    },
+    {
+      "Path": "whinset.cmd",
+      "Sha256": "bef9093e022597d415d38d3f4d0b833f064bbd055ef3be4fb42c014f63f2e8d2"
+    },
+    {
+      "Path": "whinset.nu",
+      "Sha256": "6c77002652ae798e3c334080fe98dc362cf3e42dc1fa2ce226cfdda107855102"
+    },
+    {
+      "Path": "whinset.ps1",
+      "Sha256": "5538cf5c7ed7bc86a739ee02e27c655b5e0ab9f3103d79b6ffa82d3d68c096ae"
+    },
+    {
+      "Path": "whinset.sh",
+      "Sha256": "0df68aaa098574dd654d3332b74235b297ce895158683415d033b436e0bb4d07"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-﻿$schema: https://raw.githubusercontent.com/PowerShell/DSC/main/schemas/2023/08/config/document.json
+$schema: https://raw.githubusercontent.com/PowerShell/DSC/main/schemas/2023/08/config/document.json
 metadata:
   description: Stage 1/2 - Windows base, diagnostics, WSL/VMP provisioning, and safe defaults. WinUtil is intentionally not executed by DSC; use the PS1 -EnableWinUtil workflow after hash review. Reboot if requested, then apply SetupNewPC.Development.dsc.yaml.
   winget:

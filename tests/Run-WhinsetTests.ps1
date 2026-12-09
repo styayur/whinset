@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # Dependency-free Whinset tests. No real installers, Windows features or UAC prompts are used.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -14,6 +14,8 @@ Get-ChildItem -LiteralPath (Join-Path $root 'src/Whinset') -Filter '*.ps1' -File
 . (Join-Path $root 'scripts/Bootstrap.ps1')
 $script:passed = 0
 $script:failed = 0
+$script:skipped = 0
+$script:isWindowsHost = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 function Assert($Condition, [string]$Message = 'Assertion failed') { if (-not $Condition) { throw $Message } }
 function Assert-Throws([scriptblock]$Action, [string]$Pattern = '*') {
     $caught = $false
@@ -22,7 +24,18 @@ function Assert-Throws([scriptblock]$Action, [string]$Pattern = '*') {
 }
 function Test([string]$Name, [scriptblock]$Action) {
     try { & $Action; $script:passed++; Write-Output "PASS $Name" }
-    catch { $script:failed++; Write-Output "FAIL $Name : $_`n$($_.ScriptStackTrace)" }
+    catch {
+        if ($_.Exception.Data.Contains('WhinsetTestSkip')) {
+            $script:skipped++; Write-Output "SKIP $Name : $($_.Exception.Message)"
+        } else {
+            $script:failed++; Write-Output "FAIL $Name : $_`n$($_.ScriptStackTrace)"
+        }
+    }
+}
+function Skip-Test([string]$Reason) {
+    $exception = New-Object InvalidOperationException($Reason)
+    $exception.Data['WhinsetTestSkip'] = $true
+    throw $exception
 }
 function New-TestEnvironment([bool]$IsAdministrator = $false, [bool]$WingetAvailable = $true) {
     return [pscustomobject][ordered]@{
@@ -47,8 +60,10 @@ try {
     Test 'Catalog schema 2 has complete metadata and profile definitions' {
         $catalog = Read-WhinsetCatalog -Path $catalogPath
         Assert ($catalog.SchemaVersion -eq 2)
-        Assert ($catalog.Packages.Count -eq 38)
-        Assert ($catalog.Profiles.Count -eq 5)
+        Assert ($catalog.Packages.Count -eq 34)
+        Assert ($catalog.Profiles.Count -eq 7) # Foundation adds exactly one generic catalog profile.
+        Assert ($catalog.Groups -contains 'Optional')
+        Assert ($catalog.Profiles.custom.Groups.Count -eq 0)
         foreach ($package in $catalog.Packages) {
             Assert ($package.Key -and $package.Vendor -and $package.Id -and $package.Source)
             Assert ($package.Architecture -in @('auto','x64','arm64','neutral'))
@@ -99,11 +114,11 @@ try {
     }
     Test 'Dependency auto-selection produces deterministic DAG order' {
         $environment = New-TestEnvironment
-        $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -Package 'uv' -Offline -Environment $environment
+        $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -Package 'RStudio' -Offline -Environment $environment
         $order = @($plan.Order)
-        $pythonIndex = [array]::IndexOf($order,'package:SystemPython')
-        $uvIndex = [array]::IndexOf($order,'package:uv')
-        Assert ($pythonIndex -ge 0 -and $uvIndex -gt $pythonIndex) "Order: $($order -join ', ')"
+        $runtimeIndex = [array]::IndexOf($order,'package:RProject')
+        $applicationIndex = [array]::IndexOf($order,'package:RStudio')
+        Assert ($runtimeIndex -ge 0 -and $applicationIndex -gt $runtimeIndex) "Order: $($order -join ', ')"
     }
     Test 'Plan hashes are deterministic and planning creates no state directory' {
         $environment = New-TestEnvironment
@@ -132,7 +147,7 @@ try {
     }
     Test 'Plan distinguishes user and elevated operations and expects one UAC' {
         $environment = New-TestEnvironment -IsAdministrator $false
-        $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Developer -ConfigureEnvironment -Offline -Environment $environment
+        $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Custom -Package @('GitLFS','OpenJDK21') -ConfigureEnvironment -Offline -Environment $environment
         $gitLfs = @($plan.Operations | Where-Object Id -eq 'config:git-lfs')[0]
         $java = @($plan.Operations | Where-Object Id -eq 'config:java-home')[0]
         Assert ($gitLfs.Privilege -eq 'user')
@@ -164,12 +179,13 @@ try {
     $script:elevationCalls = 0
     $script:elevationMode = 'grant'
     $script:adminInstallCalls = 0
+    $script:liveAdministrator = $false
     function Get-WhinsetMachineIdentity { [pscustomobject][ordered]@{ ComputerName='TEST-PC'; UserSid='S-1-5-21-TEST' } }
     # This suite simulates orchestration. Real temporary-file ACL checks live in Run-HardeningTests.ps1.
     function Initialize-WhinsetPrivateRunDirectory { param($Path)
         New-Item -ItemType Directory -Path $Path -Force | Out-Null }
     function Assert-WhinsetPrivatePath { param($Path,$UserSid) }
-    function Test-WhinsetIsAdministrator { return $true }
+    function Test-WhinsetIsAdministrator { return $script:liveAdministrator }
     function Test-WhinsetPackageInstalled {
         param($Package, [switch]$AcceptAgreements)
         if ($script:probeError) { return [pscustomobject][ordered]@{ Installed=$false; VersionVerified=$false; Error=$script:probeError; ExitCode=-1 } }
@@ -199,10 +215,11 @@ try {
         }
         Save-WhinsetRunState -State $state -Paths $Paths
         Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'elevation.end' -Data @{ Mock=$true }
-        return [pscustomobject][ordered]@{ Granted=$true; Denied=$false; ExitCode=0; Error=''; Result=[pscustomobject]@{ ExitCode=0 } }
+        return [pscustomobject][ordered]@{ Granted=$true; Denied=$false; ExitCode=0; Error=''; Result=[pscustomobject]@{ ExitCode=0; StopAll=$false } }
     }
 
     Test 'Apply requests one UAC for multiple elevated operations' {
+        $script:liveAdministrator = $false
         $script:probeInstalled = $false; $script:elevationCalls = 0; $script:elevationMode = 'grant'
         $environment = New-TestEnvironment -IsAdministrator $false
         $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -Offline -Environment $environment
@@ -213,6 +230,7 @@ try {
         Assert ($result.State.Status -eq 'Complete')
     }
     Test 'UAC denial stops cleanly with exit code 4' {
+        $script:liveAdministrator = $false
         $script:probeInstalled = $false; $script:elevationCalls = 0; $script:elevationMode = 'deny'
         $environment = New-TestEnvironment -IsAdministrator $false
         $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -Offline -Environment $environment
@@ -224,6 +242,7 @@ try {
         Assert (@($result.State.Operations | Where-Object { $_.Status -eq 'Running' }).Count -eq 0)
     }
     Test 'Already-elevated execution never invokes a second elevation' {
+        $script:liveAdministrator = $true
         $script:probeInstalled = $false; $script:elevationCalls = 0; $script:adminInstallCalls = 0; $script:elevationMode = 'grant'
         $environment = New-TestEnvironment -IsAdministrator $true
         $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -Offline -Environment $environment
@@ -234,6 +253,7 @@ try {
         Assert ($script:adminInstallCalls -gt 0)
     }
     Test 'Already-installed packages converge without UAC' {
+        $script:liveAdministrator = $false
         $script:probeInstalled = $true; $script:elevationCalls = 0; $script:elevationMode = 'grant'
         $environment = New-TestEnvironment -IsAdministrator $false
         $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -Offline -Environment $environment
@@ -241,10 +261,11 @@ try {
         $result = Invoke-WhinsetApplyPlan -Plan $plan -StateRoot $stateRoot -AcceptAgreements
         Assert ($result.ExitCode -eq 0)
         Assert ($script:elevationCalls -eq 0)
-        Assert (@($result.State.Operations | Where-Object { $_.Status -eq 'AlreadyInstalled' }).Count -eq 5)
+        Assert (@($result.State.Operations | Where-Object { $_.Status -eq 'AlreadyInstalled' }).Count -eq 2)
         Write-WhinsetApplyHuman -Result $result | Out-Null
     }
     Test 'Elevated worker reconstructs and executes only the trusted plan' {
+        $script:liveAdministrator = $true
         $script:adminInstallCalls = 0
         $environment = New-TestEnvironment -IsAdministrator $false
         $plan = New-WhinsetPlan -CatalogPath $catalogPath -Profile Minimal -Offline -Environment $environment
@@ -320,19 +341,19 @@ try {
     }
     Test 'Bootstrap manifest is pinned, human-readable and rejects dynamic execution' {
         $bootstrapPath = Join-Path $root 'beatwin.txt'
-        if (-not (Test-Path -LiteralPath $bootstrapPath)) { Write-Output 'SKIP bootstrap file is a release asset outside the archive'; return }
+        if (-not (Test-Path -LiteralPath $bootstrapPath)) { Skip-Test 'Bootstrap file is a release asset outside the archive.' }
         $bootstrapPath = Join-Path $root 'beatwin.txt'
         $manifest = Get-WhinsetBootstrapManifest -Path $bootstrapPath
-        Assert ($manifest.Version -eq 'v2.0.0-rc.2')
+        Assert ($manifest.Version -match '^v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$')
         Assert ($manifest.Sha256 -match '^[0-9a-f]{64}$')
-        Assert ($manifest.AssetUrl -like '*releases/download/v2.0.0-rc.2/*')
+        Assert ($manifest.AssetUrl -eq "https://github.com/styayur/whinset/releases/download/$($manifest.Version)/Whinset-$($manifest.Version).zip")
         Assert ($manifest.Text -notmatch '(?i)Invoke[-]Expression|[-]EncodedCommand|FromBase64String|/main/')
         Assert ($manifest.Text -like '*UAC*')
         Assert ($manifest.Text -like '*No automatic rollback*')
     }
     Test 'Bootstrap checksum mismatch is reported' {
         $bootstrapPath = Join-Path $root 'beatwin.txt'
-        if (-not (Test-Path -LiteralPath $bootstrapPath)) { Write-Output 'SKIP bootstrap file is a release asset outside the archive'; return }
+        if (-not (Test-Path -LiteralPath $bootstrapPath)) { Skip-Test 'Bootstrap file is a release asset outside the archive.' }
         $manifest = Get-WhinsetBootstrapManifest -Path (Join-Path $root 'beatwin.txt')
         $fake = Join-Path $testRoot 'fake-archive.zip'
         'not the pinned archive' | Set-Content -LiteralPath $fake -Encoding UTF8
@@ -343,7 +364,7 @@ try {
         $fakeHash = (Get-FileHash -LiteralPath $fake -Algorithm SHA256).Hash.ToLowerInvariant()
         $bootstrapArgs = @{
             TemplatePath = Join-Path $root 'bootstrap/beatwin.template.txt'
-            Version = 'v2.0.0-rc.2'
+            Version = ('v' + $script:WhinsetVersion)
             Sha256 = $fakeHash
             OutputPath = $generated
         }
@@ -364,6 +385,7 @@ try {
         Assert ($completion.Packages -contains 'Git')
     }
     Test 'Concurrent apply is blocked before state mutation' {
+        $script:liveAdministrator = $false
         $oldMutex = $env:WHINSET_MUTEX_NAME
         $name = 'Local\Whinset-test-' + [guid]::NewGuid().ToString('N')
         $ready = Join-Path $testRoot 'mutex-ready.txt'
@@ -404,13 +426,27 @@ try {
             $hostExe = (Get-Process -Id $PID).Path
             $json = & $hostExe -NoLogo -NoProfile -File (Join-Path $installed.InstallRoot 'whinset.ps1') version -Json
             Assert ($LASTEXITCODE -eq 0)
-            Assert (($json | ConvertFrom-Json).Version -eq '2.0.0-rc.2')
+            Assert (($json | ConvertFrom-Json).Version -eq $script:WhinsetVersion)
+        } finally {
+            if ($null -eq $oldInstall) { Remove-Item Env:WHINSET_INSTALL_ROOT -ErrorAction SilentlyContinue } else { $env:WHINSET_INSTALL_ROOT = $oldInstall }
+            if ($null -eq $oldSkip) { Remove-Item Env:WHINSET_SKIP_PATH_UPDATE -ErrorAction SilentlyContinue } else { $env:WHINSET_SKIP_PATH_UPDATE = $oldSkip }
+        }
+    }
+    Test 'Installed command resolves through Windows PATH with argument completion' {
+        if (-not $script:isWindowsHost) { Skip-Test 'Windows command discovery is required; direct installed-script execution is tested separately.' }
+        $oldInstall = $env:WHINSET_INSTALL_ROOT
+        $oldSkip = $env:WHINSET_SKIP_PATH_UPDATE
+        try {
+            $env:WHINSET_INSTALL_ROOT = Join-Path $testRoot 'cli-command'
+            $env:WHINSET_SKIP_PATH_UPDATE = '1'
+            $installed = Install-WhinsetCli
+            $hostExe = (Get-Process -Id $PID).Path
             $oldPath = $env:PATH
             try {
                 $env:PATH = $installed.InstallRoot + ';' + $env:PATH
                 $commandJson = & $hostExe -NoLogo -NoProfile -Command '& whinset version -Json'
                 Assert ($LASTEXITCODE -eq 0)
-                Assert (($commandJson | ConvertFrom-Json).Version -eq '2.0.0-rc.2')
+                Assert (($commandJson | ConvertFrom-Json).Version -eq $script:WhinsetVersion)
                 $s = 'whinset '
                 $scriptCommands = @(TabExpansion2 $s $s.Length).CompletionMatches.CompletionText
                 Assert ($scriptCommands -contains 'plan')
@@ -434,7 +470,7 @@ try {
         Assert ($parsed.Ok -eq $false)
         Assert ($parsed.ExitCode -eq 2)
     }
-    Test 'Apply without AcceptAgreements returns input failure before state creation' {
+    Test 'Offline apply remains an input error without creating execution state' {
         $stateRoot = Join-Path $testRoot 'agreement-required'
         $output = & (Join-Path $root 'whinset.ps1') apply -Profile Minimal -Offline -StateDirectory $stateRoot -Json 2>&1
         $code = $LASTEXITCODE
@@ -444,9 +480,9 @@ try {
 } finally {
     if ($null -eq $script:oldWhinsetMutexName) { Remove-Item Env:WHINSET_MUTEX_NAME -ErrorAction SilentlyContinue } else { $env:WHINSET_MUTEX_NAME = $script:oldWhinsetMutexName }
     $resolved = [IO.Path]::GetFullPath($testRoot)
-    $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+    $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)) + [IO.Path]::DirectorySeparatorChar
     if ($resolved.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -like 'Whinset-tests-*') { Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue }
 }
-Write-Output "$script:passed passed; $script:failed failed"
+Write-Output "$script:passed passed; $script:failed failed; $script:skipped skipped"
 if ($script:failed -gt 0) { exit 1 }
 exit 0

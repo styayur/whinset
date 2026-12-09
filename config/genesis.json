@@ -1,0 +1,34 @@
+{
+  "SchemaVersion": 1,
+  "Storage": {
+    "SchemaVersion": 1,
+    "Layout": "SplitRoots",
+    "Roots": {
+      "Apps": "D:\\apps",
+      "Runtime": "D:\\apps\\runtimes",
+      "Tools": "D:\\apps\\tools",
+      "Data": "D:\\data",
+      "Cache": "D:\\cache",
+      "Temp": "D:\\temp\\whinset",
+      "Projects": "D:\\work",
+      "State": "D:\\data\\whinset",
+      "Artifacts": "D:\\cache\\whinset\\artifacts",
+      "Cli": "D:\\apps\\whinset"
+    },
+    "Policy": {
+      "SystemInstallExceptions": [],
+      "ProtectedPaths": ["D:\\user", "D:\\driver"],
+      "UvLinkMode": "auto"
+    },
+    "Bindings": []
+  },
+  "Selection": {
+    "Packages": ["Notepad3", "SevenZip", "Git", "GitHubCLI", "fnm", "uv"],
+    "PythonVersion": "3.15",
+    "ConfigureEnvironment": true,
+    "SkipCondaInit": true
+  },
+  "ArtifactSources": [
+    { "Path": "E:\\setup\\whinset", "RequiredForDailyUse": false }
+  ]
+}

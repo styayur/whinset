@@ -1,0 +1,84 @@
+{
+  "Release": "v2.5.1",
+  "StableEligible": false,
+  "Checks": [
+    {
+      "Id": "P1",
+      "Name": "22 portable PowerShell suites",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/reconcile-2.5.1/results.json"
+    },
+    {
+      "Id": "P2",
+      "Name": "Actual PowerShell parser, all 70 scripts",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/reconcile-2.5.1/parser.json"
+    },
+    {
+      "Id": "W1",
+      "Name": "Windows PowerShell 5.1 and CMD/BAT startup",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W2",
+      "Name": "Native Windows installer locations and existing applications including Chrome",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W3",
+      "Name": "Actual normal inherited NTFS permissions",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W4",
+      "Name": "Real same-user UAC accept/deny and progress",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W5",
+      "Name": "Reboot continuation and installer interruption",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W6",
+      "Name": "OOBE preparation and desktop continuation",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W7",
+      "Name": "E removal and daily development tools",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W8",
+      "Name": "Application logins and campus networking",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W9",
+      "Name": "Real NTFS fnm default aliases and uv version junctions on Windows PowerShell 5.1",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W10",
+      "Name": "Real first-login App Installer registration and WinGet readiness",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W11",
+      "Name": "Native Conda configuration, installed Rustup detection and real Sysinternals source refresh",
+      "Status": "NOT RUN",
+      "Evidence": null
+    }
+  ]
+}

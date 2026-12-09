@@ -21,7 +21,7 @@
 > [!IMPORTANT]
 > **仓库与版本状态**
 >
-> 当前 `main` 分支源码基线为 `v2.0.0-rc.2`。`v2.1.0-reinstall.1` 至 `v2.5.3` 是本轮本地交付形成的开发线，以 [Releases](https://github.com/styayur/whinset/releases) 中的完整 ZIP 为交付物；各版本变化、验证范围与未运行项目见 [docs/releases](docs/releases) 和包内 `VALIDATION.md`。静态检查、回归测试与 Windows 实机验收在文档中严格区分，未执行的项目不会标为通过。
+> 当前 `main` 分支源码为最新开发版本 `v2.5.3`，包含完整运行代码、开发脚本与回归测试套件。历史版本以 [Releases](https://github.com/styayur/whinset/releases) 中的完整 ZIP 为交付物；各版本变化、验证范围与未运行项目见 [docs/releases](docs/releases) 和包内 `VALIDATION.md`。静态检查、回归测试与 Windows 实机验收在文档中严格区分，未执行的项目不会标为通过。
 
 ## 为什么是 Whinset
 

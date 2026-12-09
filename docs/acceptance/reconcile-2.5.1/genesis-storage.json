@@ -1,0 +1,218 @@
+{
+  "SchemaVersion": 1,
+  "Suite": "Genesis storage policy with simulated Windows volume and ACL calls",
+  "PowerShellVersion": "7.5.4",
+  "WindowsNativeAcceptance": false,
+  "Results": [
+    {
+      "Name": "Default JSON parses actual single-separator Windows paths and preserves existing user roots",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Unconfigured storage remains disabled without guessing a drive",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Legacy DataRoot keeps original program runtime cache tool and state paths",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Normalized split requests roundtrip without hidden environmental storage",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Conflicting legacy and split layouts are rejected",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "C system volume UNC traversal ADS reserved names and drive roots are rejected for every role",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Unknown keys malformed arrays and missing roles fail instead of silently using defaults",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Only package-specific system installation exceptions are accepted",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Role equality unsafe nesting and overlap with personal folders are rejected",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Explicit parent roles are allowed without granting ownership of the parent",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Task paths cannot enter or encompass another role or a lookalike sibling",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A template with no volume bindings cannot create directories or fall back",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A volume snapshot is deduplicated by actual configured drive and never probes optional E",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Matching volume disk partition and filesystem identities are accepted",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Same letter with a different volume disk partition offset filesystem or bus is rejected",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Wrong-letter duplicate and incomplete bindings cannot be used",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A missing bound drive fails before any directory write or runtime launch",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Volume identity is refreshed at every initialization boundary",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A USB disk reported Fixed by Windows is still rejected for runtime storage",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Native volume inspection excludes another letter pointing to the system volume",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Ordinary nonempty shared parents need no private ACL and preserve existing content",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Shared parent or another role cannot be initialized as an owned cache task",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Existing runtime tools are resolved from fresh identity discovery outside the requested leaf",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Runtime discovery does not turn an unknown executable or redirected file into a command",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "An unusable uv cache does not prevent ordinary installation setup or another runtime",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Runtime environment covers uv cache Python tools Node and process configuration without a C target",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "uv uses copy when independent cache runtime tools or projects cross volumes",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "A missing persisted storage configuration never falls back to legacy or C",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Switching to a legacy layout clears the persisted split-storage pointer",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Development shell reads the actual default configuration as six independent package keys",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Saved development selection remains an array and an explicit selection takes precedence",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Development shell follows a legacy pointer to the authoritative complete settings without reading stale storage",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Development shell reads the current settings pointer and rejects a C cache before initialization",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Legacy uv preference cleanup recognizes both generations of the exact managed settings pointer",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "fnm shell-link verification permits only a real target under its managed Node directory",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "fnm shell-link verification rejects C and lookalike targets before Node can start",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Owned application locations remain a reviewed allowlist rather than guessed installer switches",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "All changed runtime and entry scripts parse without executing their bodies",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Version-2 uv context validates five directories and actually forwards a child with D cache and temporary paths",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Version-2 uv context blocks a changed hash before any child directory query",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Version-2 uv context blocks unbound or substituted volumes before any child process",
+      "Status": "PASS",
+      "Detail": ""
+    },
+    {
+      "Name": "Version-2 uv context blocks C and non-cache role overrides before executing uv",
+      "Status": "PASS",
+      "Detail": ""
+    }
+  ]
+}

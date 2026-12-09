@@ -1,0 +1,15 @@
+{
+  "DataRoot": "",
+  "Packages": [
+    "Notepad3",
+    "SevenZip",
+    "Git",
+    "GitHubCLI",
+    "fnm",
+    "uv"
+  ],
+  "PythonVersion": "3.15",
+  "ConfigureEnvironment": true,
+  "AllowSystemInstall": false,
+  "SkipCondaInit": true
+}
