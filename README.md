@@ -18,11 +18,6 @@
 
 ---
 
-> [!IMPORTANT]
-> **仓库与版本状态**
->
-> 当前 `main` 分支源码为最新开发版本 `v2.5.3`，包含完整运行代码、开发脚本与回归测试套件。历史版本以 [Releases](https://github.com/styayur/whinset/releases) 中的完整 ZIP 为交付物；各版本变化、验证范围与未运行项目见 [docs/releases](docs/releases) 和包内 `VALIDATION.md`。静态检查、回归测试与 Windows 实机验收在文档中严格区分，未执行的项目不会标为通过。
-
 ## 为什么是 Whinset
 
 装机脚本通常把“下载一堆软件”当成目标，Whinset 关心的是**装机之后能不能长期维持**：
