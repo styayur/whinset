@@ -79,16 +79,28 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # originally v7, v7.0.1
-      - name: Restore immutable RC.2 payload policy for bootstrap verification
-        shell: pwsh
-        run: Copy-Item ./release-staging/v2.0.0-rc.2/SECURITY.md ./SECURITY.md -Force
-      - name: Build twice and verify SHA-256 manifest
+      - name: Build current source twice and verify the fixture bootstrap and SHA-256 manifest
         shell: pwsh
         run: |
-          $verify = Test-Path ./docs/acceptance/windows-v2.0.0-rc.2.json
-          $a = ./scripts/Build-Release.ps1 -VerifyBootstrap:$verify -Version v2.0.0-rc.2 -OutputDirectory "$env:RUNNER_TEMP/release-a"
-          $b = ./scripts/Build-Release.ps1 -VerifyBootstrap:$verify -Version v2.0.0-rc.2 -OutputDirectory "$env:RUNNER_TEMP/release-b"
+          # The checked-in bootstrap pins a historical release. Generate a test pin only in a disposable copy.
+          $fixture = Join-Path $env:RUNNER_TEMP 'whinset-fixture'
+          git checkout-index --all --prefix="$fixture/"
+          if ($LASTEXITCODE) { throw 'Could not export the checked-out source.' }
+          . "$fixture/src/Whinset/00-Constants.ps1"
+          $version = 'v' + $script:WhinsetVersion
+          $module = Import-PowerShellDataFile "$fixture/src/Whinset.psd1"
+          if ($module.ModuleVersion -cne ($script:WhinsetVersion -split '-', 2)[0]) { throw 'Module and source versions differ.' }
+          $build = "$fixture/scripts/Build-Release.ps1"
+          try {
+            & $build -Version "$version-mismatch" -LocalBundle -OutputDirectory "$env:RUNNER_TEMP/mismatch"
+            throw 'The build accepted a mismatched source version.'
+          } catch {
+            if ($_.Exception.Message -notlike 'The archive version must match the current source version*') { throw }
+          }
+          $a = & $build -Version $version -WriteBootstrap -VerifyBootstrap -OutputDirectory "$env:RUNNER_TEMP/release-a"
+          $b = & $build -Version $version -VerifyBootstrap -OutputDirectory "$env:RUNNER_TEMP/release-b"
           if ($a.ArchiveSha256 -cne $b.ArchiveSha256) { throw 'Release bytes differ between builds.' }
+          if ([IO.File]::ReadAllText($a.SumsPath) -cne [IO.File]::ReadAllText($b.SumsPath)) { throw 'Checksum manifests differ.' }
           foreach ($asset in @($a.BootstrapPath,$a.AcceptancePath,$a.SumsPath)) {
             if ($asset -and [IO.File]::ReadAllText($asset).Contains("`r")) { throw "Detached release text must use LF: $asset" }
           }
