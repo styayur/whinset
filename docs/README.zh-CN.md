@@ -1,8 +1,8 @@
-# Whinset 2.5.1 文档入口
+# Whinset 文档入口
 
 完整解压到 D 盘后双击 `Run.bat`。回车安装 / 整理当前选择，`2` 自选，`3` 查看日志。旧 `Start-Whinset.cmd` 继续兼容。
 
-- [README：开始使用、目录、日志与风险说明](../README.md)
+- [README：开始使用、目录、日志与风险说明](https://github.com/styayur/whinset/blob/main/README.zh-CN.md)
 - [使用指南：日常操作、开发终端和可选材料接续](GENESIS.zh-CN.md)
 - [配置：单一 settings 与旧版本读取](configuration.md)
 - [运行记录和结果](operations.md)
@@ -10,6 +10,6 @@
 - [命令行接口](cli.md)
 - [入口与模块](script-boundaries.md)
 - [Foundation：固定材料和 WUTNet](FOUNDATION.zh-CN.md)
-- [2.5.1 变化](releases/v2.5.1.md)
+- [2.5.3 变化](releases/v2.5.3.md)
 - [历史变化](CHANGES-light.md)
 - [验证记录](../VALIDATION.md)
