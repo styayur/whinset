@@ -26,7 +26,7 @@ Whinset keeps verified installations, respects hash and signature failures and l
 
 Software normally goes under `D:\apps`, state under `D:\data\whinset` and caches under `D:\cache`. A missing or replaced bound volume stops affected operations. Windows metadata and installers with fixed paths may still write to the system drive.
 
-[Configuration](docs/configuration.md) · [CLI](docs/cli.md) · [Recovery](docs/recovery.md) · [Security model](docs/security-model.md) · [Validation](VALIDATION.md) · [Changes](CHANGELOG.md)
+[Configuration](docs/configuration.md) · [CLI](docs/cli.md) · [Recovery](docs/recovery.md) · [Security model](docs/security-model.md) · [Validation](VALIDATION.md) · [Changes](docs/CHANGES-light.md)
 
 ## License
 
