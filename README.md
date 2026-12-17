@@ -7,6 +7,8 @@ Prepare a Windows 11 desktop with WinGet. Whinset checks installed packages befo
 [![Latest release](https://img.shields.io/github/v/release/styayur/whinset?display_name=release&label=release)](https://github.com/styayur/whinset/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+<a id="风险与适用边界"></a>
+
 ## Before you start
 
 Use a Windows 11 desktop after initial setup, Windows PowerShell 5.1 and WinGet 1.8 or later. If WinGet is missing, follow the App Installer prompts. Keep a persistent non-system NTFS volume (default `D:`) and an internet connection available. Optional offline media can be disconnected.
@@ -21,6 +23,8 @@ Third-party installers can change services, startup entries, the registry and PA
 4. Press **3** to view logs. Review `session.log` and `result.json` and redact personal details before sharing them.
 
 Whinset keeps verified installations, respects hash and signature failures and leaves restarts to you. It does not automatically uninstall software, delete user files or reset permissions across a shared directory.
+
+<a id="软件在哪里数据在哪里"></a>
 
 ## Storage
 
