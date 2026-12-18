@@ -40,3 +40,5 @@
 - Windows PowerShell 5.1、WinGet、UAC 和重启后的完整桌面流程。
 
 不得将源码级检查或 ZIP 检查描述为上述 Windows 实机验收已通过。
+
+<!-- Native auto-merge validation, 2026-12-18. -->
