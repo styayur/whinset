@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # originally v7, v7.0.1
+      - name: Replay native auto-merge admission and race cases
+        run: python tests/test_native_automerge.py -v
       - name: Legacy suite on Windows PowerShell 5.1
         shell: powershell
         run: ./tests/Run-Tests.ps1

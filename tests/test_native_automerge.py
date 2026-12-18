@@ -19,17 +19,22 @@ RACE = "expected head oid does not match the current head oid"
 
 
 class Replay(unittest.TestCase):
-    def replay(self, replies, writes=0, status=0):
+    def replay(self, replies, writes=0, status=0, **env):
         def fake(args, **kwargs):
             data = replies.pop(0)
+            if data is None:
+                self.assertEqual(args[1], "api")
+                return subprocess.CompletedProcess(args, 1, "", "forbidden")
             if isinstance(data, str):
-                self.assertEqual(args[-2:], ["--match-head-commit", "old"])
+                self.assertEqual(args, ["gh", "pr", "merge", "1", "--repo", "a/b",
+                                        "--squash", "--auto", "--match-head-commit",
+                                        env.get("HEAD_SHA", "old")])
                 return subprocess.CompletedProcess(args, int(bool(data)), "", data)
             self.assertEqual(args[1], "api")
             return subprocess.CompletedProcess(args, 0, json.dumps(data), "")
 
         code = 0
-        with patch.dict(os.environ, ENV, clear=True), patch("subprocess.run", side_effect=fake) as run:
+        with patch.dict(os.environ, dict(ENV, **env), clear=True), patch("subprocess.run", side_effect=fake) as run:
             try:
                 exec(CODE, {})
             except SystemExit as exc:
@@ -37,6 +42,34 @@ class Replay(unittest.TestCase):
         self.assertEqual(code, status)
         self.assertFalse(replies)
         self.assertEqual(sum(c.args[0][1] == "pr" for c in run.call_args_list), writes)
+
+    def test_open_and_synchronize(self):
+        self.replay([PR, FILES, PR, ""], 1)
+        new = dict(PR, head=dict(PR["head"], sha="new"))
+        self.replay([new])
+        self.replay([new, FILES, new, ""], 1, HEAD_SHA="new")
+
+    def test_identity_and_target(self):
+        self.replay([dict(PR, head=dict(sha="old", repo=dict(full_name="fork/b")))])
+        self.replay([dict(PR, user=dict(id=1, login="styayur"))])
+        self.replay([dict(PR, base=dict(ref="other", sha="b"))])
+        self.replay([], BASE_REF="other")
+        moved = dict(PR, base=dict(ref="main", sha="new"))
+        self.replay([PR, FILES, moved, moved, [[dict(filename="CODEOWNERS")]]])
+
+    def test_bot(self):
+        bot = dict(PR, user=dict(id=49699333, login="dependabot[bot]"))
+        identity = dict(AUTHOR_ID="49699333", AUTHOR_LOGIN="dependabot[bot]")
+        for kind in ("", "version-update:semver-major"):
+            self.replay([bot, FILES], UPDATE_TYPE=kind, **identity)
+        self.replay([bot, FILES, bot, ""], 1, UPDATE_TYPE="version-update:semver-patch", **identity)
+
+    def test_pagination_and_permissions(self):
+        self.replay([None], status=1)
+        self.replay([PR, None], status=1)
+        self.replay([dict(PR, changed_files=2), FILES], status="Incomplete file evidence")
+        self.replay([PR, [[dict(filename="x", status="renamed")]]], status="Missing rename evidence")
+        self.replay([dict(PR, changed_files=2), FILES + [[dict(filename=".github/actions/x")]]])
 
     def test_superseded(self):
         new = dict(PR, head=dict(PR["head"], sha="new"))
