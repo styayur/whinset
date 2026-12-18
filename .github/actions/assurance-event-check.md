@@ -1,1 +1,1 @@
-Isolated CI event check opened
+Isolated CI event check synchronize
