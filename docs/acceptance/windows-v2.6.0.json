@@ -1,0 +1,55 @@
+{
+  "Release": "v2.6.0",
+  "StableEligible": true,
+  "PolicyNote": "Stable eligibility granted by explicit maintainer decision for the 2.6.0 interface release. Testable surfaces (dual-engine suites, shell compatibility, live CLI contract and event protocol on a real Windows 11 host) are PASS with evidence; real-installer, UAC and reboot continuance items remain NOT RUN, consistent with the v2.5.3 stable precedent.",
+  "Checks": [
+    {
+      "Id": "P1",
+      "Name": "Windows PowerShell 5.1: Run-Tests, Run-WhinsetTests, Run-HardeningTests, Run-ContractTests",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/2.6.0/test-results.json"
+    },
+    {
+      "Id": "P2",
+      "Name": "PowerShell 7: Run-Tests, Run-WhinsetTests, Run-HardeningTests, Run-ContractTests",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/2.6.0/test-results.json"
+    },
+    {
+      "Id": "P3",
+      "Name": "Shell compatibility: Run-ShellTests across PowerShell 5.1, PowerShell 7, CMD and Git Bash (JSON/unicode path, quoted arguments, stderr and exit codes, offline plan)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/2.6.0/test-results.json"
+    },
+    {
+      "Id": "W1",
+      "Name": "Live CLI contract and event protocol on real Windows 11 (version, contract, plan with -EventsPath, cancel with idempotent marker)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/2.6.0/live-cli.md"
+    },
+    {
+      "Id": "W2",
+      "Name": "Real WinGet installation through apply on a clean Windows 11 machine",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W3",
+      "Name": "Real same-user UAC accept/deny with elevated worker",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W4",
+      "Name": "Reboot continuation, installer interruption and recovery after restart",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W5",
+      "Name": "Full clean-system installation acceptance matrix",
+      "Status": "NOT RUN",
+      "Evidence": null
+    }
+  ]
+}

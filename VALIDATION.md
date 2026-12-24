@@ -1,44 +1,41 @@
-# Whinset 2.5.3 验证记录
+# Whinset 2.6.0 验证记录
 
-本版从 2.5.2 源码继续修复 2026-12-08 Windows 实机日志中的两个问题：Sysinternals Suite 下载流意外 EOF，以及 OpenJDK 21 仅识别到 C 盘副本后跳过 D 盘部署。
+本版从 2.5.3 源码继续，实现统一执行契约（`Contract`）、版本化 JSONL 实时事件协议（`-EventsPath`）、协作式取消（`whinset cancel`）与契约查询（`whinset contract`），并新增正式协议文档 `docs/interface-contract.md`。
 
 ## 源码级检查
 
-- 版本常量、PowerShell 模块清单、Foundation 清单和软件目录版本统一为 2.5.3。
-- 官方下载器仅接受 `https://aka.ms/` 与 `https://download.sysinternals.com/` 初始地址；使用 TLS 1.2、系统默认代理、流式写入和 HTTP Range 续传；用 ETag / Last-Modified 防止跨版本拼接。
-- 下载先写入 D 盘 `.partial` 文件；已知内容长度必须完整匹配。ZIP 接纳前检查中央目录；中断文件留待下一次运行续传。
-- Sysinternals 不使用 BITS，不创建额外系统级下载缓存；不绕过 WinGet 哈希或 Authenticode 签名校验。
-- Sysinternals 在 SplitRoots 下始终经过便携部署验证器；有效 D 盘目录会被复用并补齐 PATH。下载/解压/签名失败时清理本次无效下载和本次创建的未验证目录，不触碰已有目录。
-- OpenJDK 21 的计划与预检区分“外部已安装”与“配置目标已就绪”。只有 C 盘注册时仍会准备 D 盘副本；有效 D 盘副本优先于外部注册记录。
-- `JAVA_HOME` 仅使用经版本和可执行文件检查的 D 盘 JDK；C 盘已有安装保留。
-- Miniforge、Rustup、其他已安装软件和原有 D/E 盘布局不变。
+- 版本常量、PowerShell 模块清单、Foundation 清单、软件目录版本和入口补全统一为 2.6.0。
+- 事件协议只允许 13 种事件名与 4 级严重度；事件文件必须是 `events.jsonl`；路径含控制字符时拒绝；写入失败只记录诊断信息，不中断运行。
+- 契约逐项状态只允许十种取值；安装器成功与验证失败分别保留，`InstalledUnverified` 与 `Verified` 明确区分。
+- 取消只写运行目录内 `cancellation.json` 标记；调度前检查；不结束任何安装器进程；重复请求幂等。
+- 不修改既有 `-Json` 字段、`operations.jsonl`、计划 schema 3、状态 schema 1、退出码规则与一次 UAC 编排。
 
-## 本次可执行检查
+## 本次可执行检查（2026-12-24，真实 Windows 11 10.0.26300 开发机）
 
-- JSON 配置解析、版本一致性、ZIP CRC、路径安全、文件白名单和 PowerShell 源文件编码检查。
-- 源码分支检查覆盖：C 盘 Java + D 盘目标缺失时安排便携部署；D 盘目标有效时复用；Sysinternals 总是进入便携验证器；HTTP EOF 后保留 `.partial` 并在下次运行请求 Range。
-- 交付 ZIP 解压回读与文件摘要核对。
+| 套件 | Windows PowerShell 5.1 | PowerShell 7.7.0 |
+| --- | --- | --- |
+| `tests/Run-Tests.ps1` | 30 通过 / 0 失败 | 30 通过 / 0 失败 |
+| `tests/Run-WhinsetTests.ps1` | 29 通过 / 0 失败 | 29 通过 / 0 失败 |
+| `tests/Run-ContractTests.ps1` | 15 通过 / 0 失败 | 15 通过 / 0 失败 |
+| `tests/Run-HardeningTests.ps1` | 27 通过 / 0 失败 / 0 未运行 | 27 通过 / 0 失败 / 0 未运行 |
+| `tests/Run-ShellTests.ps1`（PS 5.1 / PS 7 / CMD / Git Bash × 4 用例） | 13 通过 / 0 失败（PowerShell 7 驱动） | 同左 |
 
-## 本次静态检查结果
+证据文件：`docs/acceptance/evidence/2.6.0/test-results.json`。契约测试覆盖：事件协议字段与 UTF-8 无 BOM、数据键排序、无 BOM 事件流、无 sink 时不落盘、未知事件名/严重度拒绝、非原始值字符串化、契约状态映射（含"安装成功但验证失败"分支）、取消标记幂等与定位、`session.started` / `session.completed` 配对与 plan 事件顺序、`cancel` / `contract` 命令行为。
 
-- **20/20 项源码级检查通过**：配置 JSON 解析、版本一致性、32 个 PowerShell 文件 UTF-8 BOM、脚本字符串与括号配对、下载续传逻辑、Java D 盘部署分支、Sysinternals 签名检查及无安全绕过。
-- **交付 ZIP 检查通过**：47 个文件；ZIP CRC、路径安全、文件清单和解压回读逐字节一致。
-- 上述脚本检查是源码结构与关键分支检查，不等同于 PowerShell 5.1 解析器执行，也不等同于真实安装器运行。
+## 实机 CLI 观察（已脱敏）
 
-## 官方来源
-
-- Microsoft Sysinternals Suite：<https://learn.microsoft.com/en-us/sysinternals/downloads/sysinternals-suite>（微软页面列出的完整套件下载约 357.3 MB，下载 URL 为滚动内容）。
-- Microsoft Build of OpenJDK：<https://learn.microsoft.com/en-us/java/openjdk/download>（2.5.3 使用 Windows x64 ZIP `21.0.13.1-1` 及官方 SHA-256 sidecar）。
+- `version`、`contract -Json`、`plan -Package Git -Json -EventsPath <dir>\events.jsonl`、`cancel -Json` 在本机真实执行：退出码、事件顺序、WinGet 检测与取消标记行为符合协议；重复 `cancel` 返回 `AlreadyRequested=true`。
+- 观察记录：`docs/acceptance/evidence/2.6.0/live-cli.md`。未调用真实安装器，未产生 UAC 提示。
 
 ## Windows 实机验收状态
 
-当前构建环境没有 Windows PowerShell 5.1、WinGet、Authenticode 服务或可访问的 Windows 桌面，以下仍为 **NOT RUN**：
+以下项保持 **NOT RUN**（见 `docs/acceptance/windows-v2.6.0.json`）：
 
-- 对真实微软下载端点执行 HTTP Range 断点续传，并完成 357 MB 级 Sysinternals ZIP 的下载、解压与全部签名检查。
-- 微软 OpenJDK 21.0.13.1-1 ZIP 与 SHA-256 sidecar 的真实下载、摘要比对、解压及 `java -version`。
-- C 盘已有 JDK + D 盘目标缺失场景的完整计划、UAC、部署、JAVA_HOME 与 PATH 实机验收。
-- Windows PowerShell 5.1、WinGet、UAC 和重启后的完整桌面流程。
+- 干净 Windows 11 上的真实 WinGet 安装流程。
+- 真实同账户 UAC 授权/拒绝与管理员 worker。
+- 重启续跑、安装器中断与恢复。
+- 完整干净系统安装验收矩阵。
 
-不得将源码级检查或 ZIP 检查描述为上述 Windows 实机验收已通过。
+不得将本次可执行检查或实机 CLI 观察描述为上述实机验收已通过。
 
 <!-- Native auto-merge validation, 2026-12-18. -->

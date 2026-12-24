@@ -1,4 +1,4 @@
-# Whinset CLI — 2.5.1
+# Whinset CLI — 2.6.0
 
 CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；普通双击使用见 [README](../README.md)。
 
@@ -27,6 +27,8 @@ CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；�
 | `plan` | 查看普通软件计划；`-Offline` 生成离线模板 |
 | `apply` | 准备安装服务，检查当前环境并执行所选项目 |
 | `status` / `recover` | 查看状态与恢复建议；`recover -Retry` 接续同版本任务 |
+| `cancel` | 协作式取消：写入取消标记，不再调度新操作；不强制结束安装器进程 |
+| `contract` | 查询接口契约版本、命令、事件名、逐项状态与退出码 |
 | `foundation` / `update` | 独立材料、WUTNet 与更新操作 |
 | `genesis inspect` | 观察环境、已有软件、驱动资料和个人目录映射 |
 | `genesis prepare` | 校验并准备材料，生成 `handoff.json` |
@@ -65,9 +67,13 @@ WinGet 不可用时共同入口自动请求 App Installer 注册并复查；仍�
 
 ## 结果、退出码和数据格式
 
-`apply -Json` 保留原有 `State`、`Recovery`、`RunId`、`PlanHash`、路径和退出码字段，并提供统一的 `Results` 数组。普通软件、WUTNet 及配置保存结果都在这里；桌面和 `result.json` 使用相同的逐项结果。软件阶段错误和配置保存错误分别保留，不用后者覆盖前者。
+`apply -Json` 保留原有 `State`、`Recovery`、`RunId`、`PlanHash`、路径和退出码字段，并提供统一的 `Results` 数组。普通软件、WUTNet 及配置保存结果都在这里；桌面和 `result.json` 使用相同的逐项结果。软件阶段错误和配置保存错误分别保留，不用后者覆盖前者。2.6.0 起另提供 `Contract` 对象作为统一结果契约（契约版本、逐项十状态、`InstalledUnverified` 与 `Verified` 区分），完整定义见 [接口契约与事件协议](interface-contract.md)。
 
 每项可包含 `Phase`（当前阶段）、`InstallationStatus`（安装事实）、`VerificationStatus`（检查结果）、`ErrorDetails`（原始错误详情）。`Status` 与非零退出码规则继续保留。
+
+## 实时事件
+
+任意命令可加 `-EventsPath <目录>\events.jsonl`，按版本化 JSONL 协议追加实时事件（`session.started`、`environment.checked`、`plan.generated`、`package.*`、`elevation.*`、`restart.required`、`cancellation.requested`、`session.completed`）。事件文件名必须为 `events.jsonl`；进度未知时输出不确定进度，不输出编造百分比。协议字段与消费建议见 [接口契约与事件协议](interface-contract.md)。
 
 | 退出码 | 含义 |
 | --- | --- |

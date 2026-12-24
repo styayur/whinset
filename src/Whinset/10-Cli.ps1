@@ -56,6 +56,7 @@ function Invoke-Whinset {
         [string]$RunId = '',
         [string]$ArtifactDirectory = '',
         [switch]$Retry,
+        [string]$EventsPath = '',
         [Alias('?')][switch]$Help
     )
     $commandKey = [string]$Command
@@ -64,6 +65,9 @@ function Invoke-Whinset {
     $exitCode = 0
     try {
         if ($commandKey -notin $script:WhinsetAllowedCommands) { throw "Unknown command '$Command'. Run 'whinset help'." }
+        Set-WhinsetEventSink -Path $EventsPath
+        $eventSinkPath = if ($null -ne $script:WhinsetEventSink) { $script:WhinsetEventSink.Path } else { '' }
+        Write-WhinsetEvent -Name 'session.started' -Phase 'Session' -Data @{ Command=$commandKey; WhinsetVersion=$script:WhinsetVersion; EventsPath=$eventSinkPath }
         # PowerShell -File/CMD pass comma-separated values as one string, while
         # an in-process PowerShell invocation can pass a real string array.
         $Package = @(Expand-WhinsetSelectorArguments -Values $Package)
@@ -171,9 +175,12 @@ function Invoke-Whinset {
                     if ($result.State) { $runId=[string]$result.State.RunId;$recovery=Get-WhinsetRecoveryPlan -State $result.State }
                     if ($result.Plan) { $hash=[string]$result.Plan.PlanHash }
                     if ($result.Paths) { $directory=[string]$result.Paths.RunDirectory;$log=[string]$result.Paths.EventsPath }
+                    $contract=Get-WhinsetContractResult -Summary $result -Plan $result.Plan
+                    $contract.RunId=$runId;$contract.PlanHash=$hash;$contract.LogPath=$log
                     $output=[ordered]@{
                         Ok=$result.Ok;ExitCode=$exitCode;Status=$result.Status;StopAll=$result.StopAll
                         RunId=$runId;PlanHash=$hash;RunDirectory=$directory;LogPath=$log
+                        Contract=$contract
                         State=$result.State;Recovery=$recovery;Results=$result.Results
                         Error=$result.Error;ErrorDetails=$result.ErrorDetails
                     }
@@ -225,6 +232,30 @@ function Invoke-Whinset {
                     }
                 }
             }
+            'cancel' {
+                if ($Retry -or $Package.Count -gt 0 -or $Group.Count -gt 0) { throw 'cancel accepts -StateDirectory and -RunId only.' }
+                $root = $StateDirectory
+                if (-not $root) { $root = Get-WhinsetDefaultStateRoot }
+                $cancel = Request-WhinsetCancellation -StateRoot $root -RunId $RunId
+                if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $cancel -Depth 8) }
+                else {
+                    if ([bool]$cancel.AlreadyRequested) { Write-Output ('Run ' + $cancel.RunId + ' already has a cancellation request.') }
+                    else { Write-Output ('Cancellation requested for run ' + $cancel.RunId + '.') }
+                    Write-Output 'Whinset stops scheduling new operations. An installer that is already running is left to finish; no installer process is force-killed.'
+                    Write-Output ('Marker: ' + $cancel.CancellationPath)
+                }
+            }
+            'contract' {
+                $contract = Get-WhinsetContractMetadata
+                if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $contract -Depth 12) }
+                else {
+                    Write-Output ('Whinset interface contract ' + $contract.ContractVersion + ' (event protocol ' + $contract.EventProtocolVersion + ')')
+                    Write-Output ('Commands: ' + ($contract.Commands -join ', '))
+                    Write-Output ('Events:   ' + ($contract.EventNames -join ', '))
+                    Write-Output ('Item states: ' + ($contract.ItemStates -join ', '))
+                    Write-Output ('Event sink file name: ' + $contract.EventSinkName + ' (see docs/interface-contract.md)')
+                }
+            }
             'install-cli' {
                 $install = Install-WhinsetCli -Storage $Storage -DataRoot $DataRoot
                 if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $install -Depth 12) }
@@ -242,10 +273,16 @@ function Invoke-Whinset {
             else { $session.Value.Errors.Add([pscustomobject]@{Time=[DateTimeOffset]::Now.ToString('o');Message=$_.Exception.Message;Stack=[string]$_.ScriptStackTrace;Position=[string]$_.InvocationInfo.PositionMessage;Category=[string]$_.FullyQualifiedErrorId}) }
         }
         if ($commandKey -eq 'doctor') { $exitCode = [int]$script:WhinsetExitCodes.Unhealthy }
-        elseif ($commandKey -in @('help','plan','resolve','apply','recover','genesis','migration')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
+        elseif ($commandKey -in @('help','plan','resolve','apply','recover','genesis','migration','cancel','contract')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
         else { $exitCode = [int]$script:WhinsetExitCodes.OperationFailed }
         if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value ([ordered]@{ Ok=$false; Command=$commandKey; ExitCode=$exitCode; Error=$_.Exception.Message; ErrorDetails=(ConvertTo-WhinsetErrorDetails -ErrorRecord $_) }) -Depth 12) }
         else { [Console]::Error.WriteLine("whinset: $($_.Exception.Message)") }
+    }
+    finally {
+        if ($null -ne $script:WhinsetEventSink) {
+            $severity = if ($exitCode -eq 0) { 'info' } else { 'error' }
+            Write-WhinsetEvent -Name 'session.completed' -Phase 'Session' -Severity $severity -Data @{ Command=$commandKey; ExitCode=$exitCode }
+        }
     }
     $global:LASTEXITCODE = $exitCode
 }

@@ -182,12 +182,15 @@ function Write-WhinsetRunReport {
 
 function Complete-WhinsetStoppedRun {
     param([Parameter(Mandatory)]$Plan, [Parameter(Mandatory)]$State, [Parameter(Mandatory)]$Paths, [Parameter(Mandatory)][string]$Phase)
-    $State.Status = 'CompletedWithFailures'
-    $State.Detail = "Execution stopped during the $Phase phase. No later phase was started. Inspect the failed operation and any installer processes before explicitly retrying."
+    $canceled = [string]$State.Status -eq 'Canceled'
+    if (-not $canceled) { $State.Status = 'CompletedWithFailures' }
+    if ($canceled) { $State.Detail = 'Execution was cancelled by the user. Later operations were not scheduled; an installer already running may still finish.' }
+    else { $State.Detail = "Execution stopped during the $Phase phase. No later phase was started. Inspect the failed operation and any installer processes before explicitly retrying." }
     Save-WhinsetRunState -State $State -Paths $Paths
     $report = Write-WhinsetRunReport -Plan $Plan -State $State -Paths $Paths
-    Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'run.stopped' -Data @{ Phase=$Phase; StopAll=$true; ExitCode=[int]$script:WhinsetExitCodes.OperationFailed }
-    return [pscustomobject][ordered]@{ ExitCode=[int]$script:WhinsetExitCodes.OperationFailed; Status=$State.Status; StopAll=$true; Plan=$Plan; State=$State; Paths=$Paths; Report=$report }
+    $exitCode = if ($canceled) { [int]$script:WhinsetExitCodes.Canceled } else { [int]$script:WhinsetExitCodes.OperationFailed }
+    Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'run.stopped' -Data @{ Phase=$Phase; StopAll=$true; Canceled=$canceled; ExitCode=$exitCode }
+    return [pscustomobject][ordered]@{ ExitCode=$exitCode; Status=$State.Status; StopAll=$true; Plan=$Plan; State=$State; Paths=$Paths; Report=$report }
 }
 
 function Get-WhinsetPowerShellExecutable {
@@ -449,11 +452,13 @@ function Invoke-WhinsetApplyPlanUnlocked {
         $state | Add-Member -NotePropertyName RestartReason -NotePropertyValue $barrier.Reason -Force
         Save-WhinsetRunState -State $state -Paths $paths
         Write-WhinsetRunEvent -RunDirectory $paths.RunDirectory -Type 'run.reboot-gate' -Data @{ BootId=$state.BootId; Reason=$barrier.Reason; PreviousRunId=$barrier.PreviousRunId }
+        Write-WhinsetEvent -Name 'restart.required' -RunId $state.RunId -Phase 'Gate' -Severity 'warning' -Data @{ Reason=$barrier.Reason; PreviousRunId=$barrier.PreviousRunId }
         $report = Write-WhinsetRunReport -Plan $Plan -State $state -Paths $paths
         return [pscustomobject][ordered]@{ ExitCode=[int]$script:WhinsetExitCodes.RebootRequired; Status='AwaitingReboot'; StopAll=$true; Error=$barrier.Detail; Plan=$Plan; State=$state; Paths=$paths; Report=$report }
     }
     if ($context.RebootGate) {
         Write-WhinsetRunEvent -RunDirectory $paths.RunDirectory -Type 'run.reboot-gate' -Data @{ BootId=$state.BootId }
+        Write-WhinsetEvent -Name 'restart.required' -RunId $state.RunId -Phase 'Gate' -Severity 'warning' -Data @{ Reason='SameBootAwaitingReboot' }
         $report = Write-WhinsetRunReport -Plan $Plan -State $state -Paths $paths
         return [pscustomobject][ordered]@{ ExitCode=[int]$script:WhinsetExitCodes.RebootRequired; Status='AwaitingReboot'; Plan=$Plan; State=$state; Paths=$paths; Report=$report }
     }
@@ -474,11 +479,13 @@ function Invoke-WhinsetApplyPlanUnlocked {
                 $state.Elevation.Attempted = $true
                 Save-WhinsetRunState -State $state -Paths $paths
                 Write-WhinsetRunEvent -RunDirectory $paths.RunDirectory -Type 'elevation.already-elevated'
+                Write-WhinsetEvent -Name 'elevation.required' -RunId $state.RunId -Phase 'Elevation' -Data @{ UacPrompt=$false; AlreadyElevated=$true }
                 $elevatedPhase = Invoke-WhinsetOperationGraph -Plan $Plan -State $state -Paths $paths -Privilege 'elevated'
                 if ($elevatedPhase.StopAll) { return (Complete-WhinsetStoppedRun -Plan $Plan -State $state -Paths $paths -Phase 'elevated') }
             } else {
                 $state.Elevation.Attempted = $true
                 Save-WhinsetRunState -State $state -Paths $paths
+                Write-WhinsetEvent -Name 'elevation.required' -RunId $state.RunId -Phase 'Elevation' -Data @{ UacPrompt=$true; AlreadyElevated=$false; ElevatedOperationCount=$elevatedActionable.Count }
                 $elevation = Invoke-WhinsetElevation -Plan $Plan -Paths $paths
                 if (-not $elevation.Granted) {
                     $state = Read-WhinsetRunState -Path $paths.StatePath
@@ -487,6 +494,7 @@ function Invoke-WhinsetApplyPlanUnlocked {
                     else { $state.Detail = "Elevation failed before the worker started: $($elevation.Error)" }
                     $state.Elevation.Denied = [bool]$elevation.Denied
                     Save-WhinsetRunState -State $state -Paths $paths
+                    if ($elevation.Denied) { Write-WhinsetEvent -Name 'elevation.denied' -RunId $state.RunId -Phase 'Elevation' -Severity 'error' -Message 'Administrator authorization was declined. No elevated operation was started.' }
                     $report = Write-WhinsetRunReport -Plan $Plan -State $state -Paths $paths
                     if ($elevation.Denied) { $exitCode = [int]$script:WhinsetExitCodes.ElevationDenied }
                     else { $exitCode = [int]$script:WhinsetExitCodes.OperationFailed }
@@ -519,6 +527,7 @@ function Invoke-WhinsetApplyPlanUnlocked {
         $state.Status = 'AwaitingReboot'
         $state.Detail = 'A restart is required. Restart Windows, then run whinset apply with the same options or whinset recover -Retry.'
         $exitCode = [int]$script:WhinsetExitCodes.RebootRequired
+        Write-WhinsetEvent -Name 'restart.required' -RunId $state.RunId -Phase 'Final' -Severity 'warning' -Message 'Restart Windows, then run whinset recover -Retry.'
     } elseif ($statuses -contains 'Failed' -or $statuses -contains 'Blocked') {
         $state.Status = 'CompletedWithFailures'
         $state.Detail = 'One or more operations failed. Review operation errors and use whinset recover.'

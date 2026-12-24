@@ -1,6 +1,6 @@
 @{
     RootModule = 'Whinset.psm1'
-    ModuleVersion = '2.5.3'
+    ModuleVersion = '2.6.0'
     GUID = '64b695de-31d1-4a74-9a31-56b0e4ceb97a'
     Author = 'styayur'
     CompanyName = 'Whinset'

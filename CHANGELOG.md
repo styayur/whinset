@@ -8,6 +8,21 @@
 - 验证 Sysinternals Range 续传在断网、ETag 变化、服务器忽略 Range、ZIP 损坏和签名失败分支下的行为。
 - 在干净 Windows 11 与已有软件混合环境验证安装器、原生安装位置与同用户 UAC。
 
+## [2.6.0] - 2026-12-24
+
+### 新增
+
+- **统一执行契约**：`apply -Json` 新增 `Contract` 对象（`ContractVersion 1`）。逐项结果收敛为十种契约状态（`Verified`、`Reused`、`InstalledUnverified`、`InstallFailed`、`Skipped`、`Blocked`、`AwaitingRestart`、`Cancelled`、`Pending`、`Running`），并携带阶段、实际位置、失败原因与重启要求；安装器成功不再等同验证通过。
+- **版本化 JSONL 实时事件协议**（`EventProtocolVersion 1`）：任意命令支持 `-EventsPath <目录>\events.jsonl`，追加 13 种事件（`session.started`、`environment.checked`、`plan.generated`、`package.detected/started/progress/completed/failed`、`elevation.required/denied`、`restart.required`、`cancellation.requested`、`session.completed`）；无可信百分比时输出不确定进度，不输出编造百分比。
+- **协作式取消**：`whinset cancel [-RunId <id>] [-StateDirectory <path>]` 写入运行目录 `cancellation.json` 标记；运行在调度下一个操作前检查标记，停止调度并以退出码 3 结束；已运行的安装器进程保持到自然结束，不强制结束；重复请求幂等。
+- **`whinset contract`**：查询契约版本、全部命令、事件名、逐项状态与退出码（`-Json` 可供脚本与 Agent 消费）。
+- **接口契约文档**：`docs/interface-contract.md`（JSON 结果契约、JSONL 事件协议、取消语义、自动化用法）。
+
+### 测试与文档
+
+- 新增 `tests/Run-ContractTests.ps1`（15 项，Windows PowerShell 5.1 与 PowerShell 7 均通过）：事件文件协议字段、UTF-8 无 BOM、键排序、取消标记幂等、契约状态映射、CLI 事件配对与顺序。
+- 更新 [CLI 文档](docs/cli.md)、[运行记录](docs/operations.md)、[入口与模块](docs/script-boundaries.md)、[安全模型](docs/security-model.md) 与 [文档入口](docs/README.zh-CN.md)。
+
 ## [2.5.3] - 2026-12-08
 
 ### 修复
@@ -156,7 +171,8 @@
 
 - 形成 workstation provisioning system（工作站部署系统）。
 
-[未发布]: https://github.com/styayur/whinset/compare/v2.5.3...HEAD
+[未发布]: https://github.com/styayur/whinset/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/styayur/whinset/releases/tag/v2.6.0
 [2.5.3]: https://github.com/styayur/whinset/releases/tag/v2.5.3
 [2.5.2]: https://github.com/styayur/whinset/releases/tag/v2.5.2
 [2.5.1]: https://github.com/styayur/whinset/releases/tag/v2.5.1

@@ -11,7 +11,7 @@ param(
     [ArgumentCompleter({
         param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters)
         $word = if ($null -eq $wordToComplete) { '' } else { [string]$wordToComplete }
-        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration')) {
+        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration','cancel','contract')) {
             if (-not $word -or $candidate -like "$word*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) }
         }
     })]
@@ -105,6 +105,7 @@ param(
     [string]$RunId = '',
     [string]$ArtifactDirectory = '',
     [switch]$Retry,
+    [string]$EventsPath = '',
     [Alias('?')][switch]$Help
 )
 $ErrorActionPreference = 'Stop'

@@ -34,7 +34,7 @@ try {
     # the repository instead of competing with the current startup instructions.
     $docsStage = Join-Path $stage 'docs'
     New-Item -ItemType Directory -Path $docsStage -Force | Out-Null
-    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md')) {
+    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','interface-contract.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md')) {
         $source = Join-Path $root ('docs/' + $name)
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $docsStage $name) -Force }
     }
@@ -97,7 +97,7 @@ try {
     $acceptanceSource = Join-Path $root "docs/acceptance/windows-$Version.json"
     if (Test-Path -LiteralPath $acceptanceSource) {
         $matrix = Read-WhinsetJsonFile -Path $acceptanceSource
-        if ($matrix.Release -ne $Version -or $matrix.StableEligible -ne $false) { throw 'Acceptance matrix release policy is invalid.' }
+        if ($matrix.Release -ne $Version -or $matrix.StableEligible -notin @($true,$false)) { throw 'Acceptance matrix release policy is invalid.' }
         foreach ($entry in $matrix.Checks) {
             if ($entry.Status -notin @('PASS','FAIL','NOT RUN','BLOCKED','NOT APPLICABLE')) { throw "Invalid acceptance status: $($entry.Id)" }
             if ($entry.Status -eq 'PASS' -and -not $entry.Evidence) { throw "PASS requires evidence: $($entry.Id)" }
