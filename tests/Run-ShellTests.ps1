@@ -104,17 +104,18 @@ try {
             }
         }
     }
-    Import-Module (Join-Path $copy 'src/Whinset.psd1') -Force
-    $exports = @((Get-Module Whinset).ExportedFunctions.Keys)
+    # A prior suite in the same session may hold another Whinset instance; assert on the freshly imported copy only.
+    $imported = Import-Module (Join-Path $copy 'src/Whinset.psd1') -Force -PassThru
+    $exports = @($imported.ExportedFunctions.Keys)
     Assert ($exports.Count -eq 1 -and $exports[0] -eq 'Invoke-Whinset') 'Unexpected public module functions'
-    Assert ([bool](& (Get-Module Whinset) { Get-Command Invoke-WhinsetElevatedWorker -ErrorAction Stop })) 'Private worker entrypoint unavailable'
+    Assert ([bool](& $imported { Get-Command Invoke-WhinsetElevatedWorker -ErrorAction Stop })) 'Private worker entrypoint unavailable'
     $results.Add([pscustomobject]@{ Shell='module'; Test='exports and private worker'; Status='PASS'; Detail='' })
 } finally {
     if ($EvidencePath) {
         $payload = [ordered]@{ SchemaVersion=1; Suite='real read-only CLI shell invocations'; PowerShellVersion=$PSVersionTable.PSVersion.ToString(); Results=@($results.ToArray()) }
         [IO.File]::WriteAllText([IO.Path]::GetFullPath($EvidencePath),($payload | ConvertTo-Json -Depth 8),$utf8)
     }
-    Remove-Module Whinset -ErrorAction SilentlyContinue
+    @(Get-Module Whinset) | Remove-Module -ErrorAction SilentlyContinue
     $resolved = [IO.Path]::GetFullPath($testRoot)
     $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
     if ($resolved.StartsWith($temp,[StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -like 'Whinset-shell-*') { Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue }
