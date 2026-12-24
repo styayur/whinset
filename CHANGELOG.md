@@ -8,6 +8,27 @@
 - 验证 Sysinternals Range 续传在断网、ETag 变化、服务器忽略 Range、ZIP 损坏和签名失败分支下的行为。
 - 在干净 Windows 11 与已有软件混合环境验证安装器、原生安装位置与同用户 UAC。
 
+## [3.0.0-alpha.1] - 2026-12-25（Prerelease）
+
+### 新增
+
+- **原生 WPF 图形界面（Manifestation）**：`Whinset-GUI.cmd` 一键启动（Windows PowerShell 5.1 `-STA`，普通用户权限），基于纯 XAML（`ui/Whinset.Gui.xaml`）、视图事件层（`ui/Whinset.Gui.ps1`）与纯数据模型（`ui/Whinset.Gui.Model.ps1`）三层结构；不使用第三方打包器，不 `Import-Module` Whinset 模块，全部业务通过 `whinset.ps1` CLI 子进程执行。
+- **六个标签页**：Overview（`doctor -Json` 环境检查）、Select（目录内 34 项软件，默认六项 Notepad3/SevenZip/Git/GitHubCLI/fnm/uv，支持搜索且过滤不丢已选状态）、Review（`plan -Json` 审阅 Plan hash、操作、安装位置、Blockers，存在阻断禁止执行）、Storage（只读展示 10 个角色根目录与固定磁盘容量，不静默退回 C 盘）、Settings（配置 Schema 校验后字节导入/导出，从不执行配置；导入前自动备份 `.pre-gui-import`；导出强制 `settings.json` 与 UTF-8 无 BOM）、Run（后台 `apply` 子进程 + 500 ms 增量尾随 `events.jsonl` 实时事件流，结果映射到统一 `Contract` 状态表，支持 `cancel` 协作式取消且不结束正在运行的安装器进程）。
+- **审阅-执行一致性门禁**：审阅后修改勾选会自动禁用 `Start`（`StartBtn`），必须重新生成计划；执行使用审阅时的软件键集合。单实例互斥体 `Whinset.Gui.SingleInstance` 防止多开并发运行。
+- 版本常量、模块清单数值版本（`3.0.0`）、软件目录 `CatalogVersion` 与 Foundation `Version` 更新为 `3.0.0-alpha.1` 对应值；发布包根目录新增 `Whinset-GUI.cmd`，目录新增 `ui/`，文档新增 `docs/gui.md`。
+
+### 修复（GUI 实机联调发现）
+
+- 修复搜索过滤 `IndexOf` 返回 `0`（首字符匹配）被当作假值而漏选的问题。
+- 修复复选框勾选在 WPF DataGrid 行提交前未写回模型、以及搜索重建导致手动勾选丢失的问题（持久行模型 + 视觉 CheckBox 定时同步，UIA 实测验证）。
+- 模型函数在 `Set-StrictMode` 下改为安全读取可选 JSON 属性；已安装包版本为空时回退显示 `Observation.Version`。
+
+### 测试与发布流程
+
+- 新增 `tests/Run-GuiTests.ps1`（21 项，PS 5.1 与 PS 7 全部通过），接入 `test.yml` 两个必检 job 与 `release.yml` 双引擎发布测试门禁。
+- 发布工作流预发布改为公开发布（`draft: false`）并显式 `make_latest: false`，避免抢占稳定版 Latest 指针；稳定版逻辑不变。
+- 文档：新增 `docs/gui.md`，更新 `docs/README.zh-CN.md`、`README.md`、`README.zh-CN.md`、`docs/script-boundaries.md`、`docs/security-model.md`、`VALIDATION.md` 与验收矩阵 `docs/acceptance/windows-v3.0.0-alpha.1.json`（预发布 `StableEligible=false`，真实 GUI 安装/UAC/干净机/重启项如实标为 `NOT RUN`）。
+
 ## [2.6.0] - 2026-12-24
 
 ### 新增
@@ -171,7 +192,8 @@
 
 - 形成 workstation provisioning system（工作站部署系统）。
 
-[未发布]: https://github.com/styayur/whinset/compare/v2.6.0...HEAD
+[未发布]: https://github.com/styayur/whinset/compare/v3.0.0-alpha.1...HEAD
+[3.0.0-alpha.1]: https://github.com/styayur/whinset/releases/tag/v3.0.0-alpha.1
 [2.6.0]: https://github.com/styayur/whinset/releases/tag/v2.6.0
 [2.5.3]: https://github.com/styayur/whinset/releases/tag/v2.5.3
 [2.5.2]: https://github.com/styayur/whinset/releases/tag/v2.5.2

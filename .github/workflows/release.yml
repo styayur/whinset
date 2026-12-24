@@ -69,6 +69,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/Run-HardeningTests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/Run-GuiTests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run PowerShell 7 tests
         shell: pwsh
@@ -80,6 +82,8 @@ jobs:
           ./tests/Run-ContractTests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/Run-HardeningTests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/Run-GuiTests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/Run-ShellTests.ps1 -RequireGitBash
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -120,8 +124,9 @@ jobs:
           tag_name: ${{ steps.meta.outputs.version }}
           name: Whinset ${{ steps.meta.outputs.version }}
           body_path: docs/releases/${{ steps.meta.outputs.version }}.md
-          draft: ${{ steps.meta.outputs.prerelease }}
+          draft: false
           prerelease: ${{ steps.meta.outputs.prerelease }}
+          make_latest: ${{ steps.meta.outputs.prerelease && 'false' || 'true' }}
           fail_on_unmatched_files: true
           files: |
             ${{ steps.build.outputs.archive_path }}

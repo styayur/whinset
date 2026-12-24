@@ -1,0 +1,67 @@
+{
+  "Release": "v3.0.0-alpha.1",
+  "StableEligible": false,
+  "PolicyNote": "Prerelease Manifestation (GUI alpha). StableEligible is false by policy: this is a public Prerelease and must not become the Latest stable release. PASS entries are backed by observed dual-engine runs and live Windows 11 GUI observations on the development host. Real-installer execution through the GUI, UAC accept/deny, clean-machine installation, and reboot continuation remain NOT RUN.",
+  "Checks": [
+    {
+      "Id": "P1",
+      "Name": "Windows PowerShell 5.1: Run-Tests, Run-WhinsetTests, Run-HardeningTests, Run-ContractTests",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-alpha.1/test-results.json"
+    },
+    {
+      "Id": "P2",
+      "Name": "PowerShell 7: Run-Tests, Run-WhinsetTests, Run-HardeningTests, Run-ContractTests",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-alpha.1/test-results.json"
+    },
+    {
+      "Id": "P3",
+      "Name": "Shell compatibility: Run-ShellTests across PowerShell 5.1, PowerShell 7, CMD and Git Bash (13 passed / 0 failed on both engines)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-alpha.1/test-results.json"
+    },
+    {
+      "Id": "G1",
+      "Name": "GUI tests: Run-GuiTests.ps1 (21 tests: script parse, module isolation, XAML/control integrity, catalog schema, settings validation & non-executable import/export, model mappings, incremental JSONL tail, drive report, live CLI/GUI plan consistency) on PS 5.1 and PS 7",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-alpha.1/test-results.json"
+    },
+    {
+      "Id": "G2",
+      "Name": "Live GUI launch, doctor overview, selection/search persistence, plan review and Start-after-review gating observed via UIAutomation on Windows 11 (no real install started)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-alpha.1/live-gui.md"
+    },
+    {
+      "Id": "W1",
+      "Name": "Real package installation (apply) initiated from the GUI on a clean Windows 11 machine",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W2",
+      "Name": "Real same-user UAC accept/deny prompt triggered via the GUI elevated worker",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W3",
+      "Name": "Settings import/export applied end-to-end into a real installation on a clean profile",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W4",
+      "Name": "Reboot continuation, installer interruption and GUI recovery after restart",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W5",
+      "Name": "Authenticode code signing of Whinset-GUI.cmd / scripts (unsigned prerelease)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    }
+  ]
+}
