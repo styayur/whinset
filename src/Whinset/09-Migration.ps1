@@ -9,7 +9,7 @@
         if ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
         $planPath = Join-Path $directory.FullName 'plan.json'
         $statePath = Join-Path $directory.FullName 'state.json'
-        $entry = [ordered]@{ RunDirectory=$directory.FullName; RunId=''; Version='Unknown'; Status='Unreadable'; SameUser=$false; ReplayAllowed=$false; Detail='Historical evidence only; generate a new reviewed 2.5.3 plan.' }
+        $entry = [ordered]@{ RunDirectory=$directory.FullName; RunId=''; Version='Unknown'; Status='Unreadable'; SameUser=$false; ReplayAllowed=$false; Detail='Historical evidence only; generate a new reviewed 2.6.0 plan.' }
         try {
             foreach ($path in @($planPath,$statePath)) {
                 $file = Get-Item -LiteralPath $path -Force -ErrorAction Stop
@@ -67,7 +67,7 @@ function Get-WhinsetMigrationReport {
 
 function Write-WhinsetMigrationHuman {
     param([Parameter(Mandatory)]$Report)
-    Write-Output 'Whinset 2.5.3 migration review (read-only)'
+    Write-Output 'Whinset 2.6.0 migration review (read-only)'
     if (@($Report.Actions).Count -gt 0) { $Report.Actions | Select-Object Role,Source,Destination,Action | Format-Table -AutoSize | Out-String -Width 240 | Write-Output }
     if (@($Report.HistoricalRuns).Count -gt 0) { $Report.HistoricalRuns | Select-Object RunId,Version,Status,SameUser,ReplayAllowed | Format-Table -AutoSize | Out-String -Width 180 | Write-Output }
     Write-Output $Report.NextStep

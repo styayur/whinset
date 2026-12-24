@@ -2,6 +2,8 @@
 
 2.5.1 的桌面入口和普通 CLI `apply` 调用同一个 `Invoke-WhinsetSetup`，返回统一的逐项 `Results`。界面直接读取对象；仅在日志落盘或 CLI `-Json` 输出时序列化为 JSON（文本数据格式）。
 
+2.6.0 起，`apply -Json` 的 `Contract` 对象把逐项结果收敛为十种契约状态（如 `Verified`、`Reused`、`InstalledUnverified`、`Cancelled`），并可通过 `-EventsPath <目录>\events.jsonl` 获得版本化实时事件流；定义见 [接口契约与事件协议](interface-contract.md)。
+
 ## 从哪里看
 
 默认状态目录为 `D:\data\whinset`。每次启动先建立 `logs\<时间-编号>`：
@@ -30,6 +32,8 @@
 | `ErrorDetails` | 可取得的调用位置、错误类型、命令及输出 |
 
 软件已安装但后续检查或配置失败时，安装事实仍保留，最终结果保持未完成。独立项目普通失败后继续其余项目；取消、拒绝 UAC、重启要求、安装超时及影响整次运行的错误会停止后续操作。
+
+取消通过 `whinset cancel` 写入运行目录的 `cancellation.json` 标记：Whinset 在调度下一个操作前检查标记，停止调度并以退出码 `3` 结束；已运行的安装器进程保持到自然结束，不强制结束。
 
 ## 正常重跑与历史任务
 

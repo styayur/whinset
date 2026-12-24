@@ -150,7 +150,7 @@ function Invoke-WhinsetOfficialDownload {
             $request.Timeout = 60000
             $request.ReadWriteTimeout = 120000
             $request.KeepAlive = $false
-            $request.UserAgent = 'Whinset/2.5.3'
+            $request.UserAgent = 'Whinset/2.6.0'
             $request.AutomaticDecompression = [Net.DecompressionMethods]::None
             $defaultProxy = [Net.WebRequest]::DefaultWebProxy
             if ($null -ne $defaultProxy) { $request.Proxy = $defaultProxy }
@@ -517,6 +517,8 @@ function Invoke-WhinsetPackageOperation {
             Save-WhinsetRunState -State $State -Paths $Paths
         }
         Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'install.start' -Data @{ OperationId=$Operation.Id; Package=$Operation.PackageId; Source=$Operation.Source; Attempt=$attempt; InstallLocation=$installLocation; LocationPolicy=$(if($installLocation){'Requested'}else{'VendorManaged'}) }
+        # WinGet exposes no install percentage; report an indeterminate stage instead of a fabricated number.
+        Write-WhinsetEvent -Name 'package.progress' -RunId $State.RunId -Phase 'Installation' -Data @{ OperationId=$Operation.Id; PackageKey=$Operation.PackageKey; Stage='Installing'; Attempt=$attempt; MaxAttempts=$maxAttempts } -Progress ([ordered]@{ Indeterminate = $true })
         try {
             $result = Invoke-WhinsetExternalCommand -FilePath 'winget.exe' -ArgumentList (Get-WhinsetWingetInstallArguments -Package $package -InstallLocation $installLocation) -TimeoutSeconds $timeout
         } catch {
@@ -1026,6 +1028,14 @@ function Invoke-WhinsetOperationGraph {
     $stopAll = $false
     foreach ($operationId in @($Plan.Order)) {
         if ($stopAll) { break }
+        if (Test-WhinsetCancellationRequested -RunDirectory $Paths.RunDirectory) {
+            $State.Status = 'Canceled'
+            $State.Detail = 'Cancellation requested. Later operations were not scheduled. An installer already running is left to finish; Whinset never force-kills installer processes.'
+            Save-WhinsetRunState -State $State -Paths $Paths
+            Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'cancellation.observed' -Data @{ Phase=$Privilege }
+            Write-WhinsetEvent -Name 'cancellation.requested' -RunId $State.RunId -Phase $Privilege -Severity 'warning' -Message 'Later operations were not scheduled; running installers may still finish.'
+            return [pscustomobject][ordered]@{ Privilege=$Privilege; StopAll=$true; Summary=(Get-WhinsetStateSummary -State $State) }
+        }
         $operation = @($Plan.Operations | Where-Object { $_.Id -eq $operationId })[0]
         if ($null -eq $operation -or $operation.Privilege -ne $Privilege) { continue }
         $record = Get-WhinsetOperationRecord -State $State -OperationId $operation.Id
@@ -1044,6 +1054,7 @@ function Invoke-WhinsetOperationGraph {
             Set-WhinsetOperationRecord -State $State -OperationId $operation.Id -Status 'Blocked' -Error 'A dependency did not complete successfully.'
             Save-WhinsetRunState -State $State -Paths $Paths
             Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'operation.end' -Data @{ OperationId=$operation.Id; Name=[string](Get-WhinsetStorageValue $operation 'Name' $operation.Id); Status='Blocked'; Error='A dependency did not complete successfully.' }
+            if ($operation.Kind -eq 'package') { Write-WhinsetEvent -Name 'package.failed' -RunId $State.RunId -Phase 'Dependency' -Severity 'warning' -Data @{ OperationId=$operation.Id; PackageKey=[string]$operation.PackageKey; PackageId=[string]$operation.PackageId; Status='Blocked'; Error='A dependency did not complete successfully.' } }
             Write-WhinsetOperationProgress -Operation $operation -Status 'Blocked'
             continue
         }
@@ -1051,6 +1062,9 @@ function Invoke-WhinsetOperationGraph {
         Set-WhinsetOperationRecord -State $State -OperationId $operation.Id -Status 'Running' -Detail 'Operation started.' -IncrementAttempt
         Save-WhinsetRunState -State $State -Paths $Paths
         Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'operation.start' -Data @{ OperationId=$operation.Id; Name=[string](Get-WhinsetStorageValue $operation 'Name' $operation.Id); Kind=$operation.Kind; Privilege=$Privilege }
+        if ($operation.Kind -eq 'package') {
+            Write-WhinsetEvent -Name 'package.started' -RunId $State.RunId -Phase 'Installation' -Data @{ OperationId=$operation.Id; PackageKey=[string]$operation.PackageKey; PackageId=[string]$operation.PackageId; Name=[string]$operation.Name; Source=[string]$operation.Source; Privilege=$Privilege }
+        }
         Write-WhinsetOperationProgress -Operation $operation -Status 'Running'
         try {
             $result = Invoke-WhinsetOperationInternal -Plan $Plan -State $State -Operation $operation -Paths $Paths
@@ -1064,6 +1078,13 @@ function Invoke-WhinsetOperationGraph {
         Set-WhinsetOperationRecord -State $State -OperationId $operation.Id -Status $result.Status -Detail $result.Detail -Error $result.Error -ExitCode $result.ExitCode -RecoveryData $result.RecoveryData -RebootRequired:$result.RebootRequired @metadata -ErrorDetails $errorDetails
         Save-WhinsetRunState -State $State -Paths $Paths
         Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'operation.end' -Data @{ OperationId=$operation.Id; Name=[string](Get-WhinsetStorageValue $operation 'Name' $operation.Id); Status=$result.Status; ExitCode=$result.ExitCode; RebootRequired=$result.RebootRequired; Error=$result.Error; Phase=$metadata.Phase; InstallationStatus=$metadata.InstallationStatus; VerificationStatus=$metadata.VerificationStatus; ErrorDetails=$errorDetails }
+        if ($operation.Kind -eq 'package') {
+            if ($result.Status -in @('Failed','Blocked')) {
+                Write-WhinsetEvent -Name 'package.failed' -RunId $State.RunId -Phase $metadata.Phase -Severity 'error' -Data @{ OperationId=$operation.Id; PackageKey=[string]$operation.PackageKey; PackageId=[string]$operation.PackageId; Status=$result.Status; InstallationStatus=$metadata.InstallationStatus; VerificationStatus=$metadata.VerificationStatus; Error=$result.Error }
+            } else {
+                Write-WhinsetEvent -Name 'package.completed' -RunId $State.RunId -Phase $metadata.Phase -Data @{ OperationId=$operation.Id; PackageKey=[string]$operation.PackageKey; PackageId=[string]$operation.PackageId; Status=$result.Status; InstallationStatus=$metadata.InstallationStatus; VerificationStatus=$metadata.VerificationStatus }
+            }
+        }
         Write-WhinsetOperationProgress -Operation $operation -Status $result.Status -ErrorText $result.Error @metadata
         if ($result.RebootRequired -or $result.Status -eq 'AwaitingReboot') { $State.RebootRequired = $true; Save-WhinsetRunState -State $State -Paths $Paths; break }
         if ($result.StopAll) { $stopAll = $true }

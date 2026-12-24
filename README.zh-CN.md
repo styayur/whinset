@@ -1,4 +1,4 @@
-# Whinset
+﻿# Whinset
 
 面向 Windows 11 的装机工具，复用已验证的软件，补齐缺项。
 
@@ -18,14 +18,14 @@
 
 ### 三步运行
 
-1. 从 [最新 Release](https://github.com/styayur/whinset/releases/latest) 下载完整 ZIP，例如 `Whinset-v2.5.3.zip`，解压到一个**会长期保留**的目录，如 `D:\setup\whinset-2.5.3`。
+1. 从 [最新 Release](https://github.com/styayur/whinset/releases/latest) 下载完整 ZIP，例如 `Whinset-v2.6.0.zip`，解压到一个**会长期保留**的目录，如 `D:\setup\whinset-2.6.0`。
 2. 双击 `Run.bat`。
 3. 按提示操作：按回车安装 / 整理当前选择；输入 `2` 自选软件；输入 `3` 查看日志；输入 `Q` 退出。需要机器级权限时，按 Windows 的 UAC 提示授权。
 
 主界面示例：
 
 ```text
-Whinset 2.5.3
+Whinset 2.6.0
 软件：D:\apps    缓存：D:\cache
 当前选择：Notepad3, SevenZip, Git, GitHubCLI, fnm, uv
   1  安装 / 整理当前选择（回车）    2  自选软件    3  查看日志    Q  退出

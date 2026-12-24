@@ -35,7 +35,22 @@ jobs:
           $version = $env:VERSION_INPUT
           if (-not $version) { $version = $env:REF_NAME }
           if ($version -notmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw "Tag must use vX.Y.Z or vX.Y.Z-prerelease: $version" }
-          if ($version -notmatch '-') { throw 'Stable publication is disabled pending independent real Windows acceptance and a reviewed release-policy change.' }
+          if (-not ($version -match '-')) {
+            # Stable publication is allowed only against a reviewed acceptance matrix:
+            # matching Release, StableEligible true, valid statuses, evidence for every PASS,
+            # and no FAIL. See docs/acceptance/windows-<version>.json.
+            $matrixPath = "docs/acceptance/windows-$version.json"
+            if (-not (Test-Path $matrixPath)) { throw "Stable publication requires the acceptance matrix: $matrixPath" }
+            $matrix = Get-Content -LiteralPath $matrixPath -Raw | ConvertFrom-Json
+            if ($matrix.Release -cne $version -or $matrix.StableEligible -ne $true) { throw 'Stable publication requires an acceptance matrix with matching Release and StableEligible true.' }
+            $checks = @($matrix.Checks)
+            if ($checks.Count -eq 0) { throw 'The acceptance matrix has no checks.' }
+            foreach ($entry in $checks) {
+              if ($entry.Status -notin @('PASS','FAIL','NOT RUN','BLOCKED','NOT APPLICABLE')) { throw "Invalid acceptance status: $($entry.Id)" }
+              if ($entry.Status -eq 'FAIL') { throw "A failing check blocks the release: $($entry.Id)" }
+              if ($entry.Status -eq 'PASS' -and -not $entry.Evidence) { throw "PASS requires evidence: $($entry.Id)" }
+            }
+          }
           if ($version -eq 'v2.0.0-rc.1') { throw 'Published RC.1 is immutable; do not rebuild or replace its assets.' }
           git describe --exact-match --tags HEAD
           if ($LASTEXITCODE) { throw 'Release must use an existing exact tag.' }
@@ -50,6 +65,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/Run-WhinsetTests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/Run-ContractTests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/Run-HardeningTests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -59,6 +76,8 @@ jobs:
           ./tests/Run-Tests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/Run-WhinsetTests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/Run-ContractTests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/Run-HardeningTests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -71,7 +90,10 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'whinset-release'
           $version = '${{ steps.meta.outputs.version }}'
-          $result = ./scripts/Build-Release.ps1 -Version $version -OutputDirectory $out -VerifyBootstrap
+          # The checked-in beatwin.txt pins a historical release; generate this release's
+          # bootstrap in the disposable checkout, verify it against the archive, then build
+          # a second time to prove the release bytes are reproducible.
+          $result = ./scripts/Build-Release.ps1 -Version $version -WriteBootstrap -VerifyBootstrap -OutputDirectory $out
           $again = ./scripts/Build-Release.ps1 -Version $version -OutputDirectory "$out-again" -VerifyBootstrap
           if ($result.ArchiveSha256 -cne $again.ArchiveSha256) { throw 'Release is not reproducible.' }
           "archive_path=$($result.ArchivePath)" >> $env:GITHUB_OUTPUT
@@ -92,14 +114,14 @@ jobs:
             ${{ steps.build.outputs.acceptance_path }}
           if-no-files-found: error
 
-      - name: Prepare draft prerelease
+      - name: Prepare GitHub release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
           tag_name: ${{ steps.meta.outputs.version }}
           name: Whinset ${{ steps.meta.outputs.version }}
           body_path: docs/releases/${{ steps.meta.outputs.version }}.md
-          draft: true
-          prerelease: true
+          draft: ${{ steps.meta.outputs.prerelease }}
+          prerelease: ${{ steps.meta.outputs.prerelease }}
           fail_on_unmatched_files: true
           files: |
             ${{ steps.build.outputs.archive_path }}

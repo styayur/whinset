@@ -1,0 +1,17 @@
+{
+  "Version": "2.6.0",
+  "ObservedAt": "2026-12-24",
+  "Host": "Windows 11 10.0.26300 x64 developer host (hostname intentionally not recorded)",
+  "Suites": [
+    { "Engine": "Windows PowerShell 5.1", "Suite": "tests/Run-Tests.ps1", "Passed": 30, "Failed": 0 },
+    { "Engine": "Windows PowerShell 5.1", "Suite": "tests/Run-WhinsetTests.ps1", "Passed": 29, "Failed": 0, "Skipped": 0 },
+    { "Engine": "Windows PowerShell 5.1", "Suite": "tests/Run-HardeningTests.ps1", "Passed": 27, "Failed": 0, "NotRun": 0 },
+    { "Engine": "Windows PowerShell 5.1", "Suite": "tests/Run-ContractTests.ps1", "Passed": 15, "Failed": 0, "Skipped": 0 },
+    { "Engine": "PowerShell 7.7.0", "Suite": "tests/Run-Tests.ps1", "Passed": 30, "Failed": 0 },
+    { "Engine": "PowerShell 7.7.0", "Suite": "tests/Run-WhinsetTests.ps1", "Passed": 29, "Failed": 0, "Skipped": 0 },
+    { "Engine": "PowerShell 7.7.0", "Suite": "tests/Run-HardeningTests.ps1", "Passed": 27, "Failed": 0, "NotRun": 0 },
+    { "Engine": "PowerShell 7.7.0", "Suite": "tests/Run-ContractTests.ps1", "Passed": 15, "Failed": 0, "Skipped": 0 },
+    { "Engine": "PowerShell 7.7.0", "Suite": "tests/Run-ShellTests.ps1 (4 shells x 4 cases, includes CMD and Git Bash)", "Passed": 13, "Failed": 0 }
+  ],
+  "Notes": "All runs observed locally on the developer host on 2026-12-24. No real installers were invoked. CI additionally replays the suites on windows-latest in .github/workflows/test.yml for the release commit."
+}

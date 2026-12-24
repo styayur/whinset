@@ -346,6 +346,12 @@ function New-WhinsetPlan {
     }
     if (-not $isBuiltIn) { $blockers += 'Custom catalogs are plan-only in this release candidate; use the built-in catalog for apply or the legacy entrypoint for a reviewed custom catalog.' }
     $rebootPossible = (@($actionable | Where-Object { $_.Reboot -ne 'never' }).Count -gt 0)
+    # 2.6.0 interface events; no-op when no event sink is set.
+    Write-WhinsetEvent -Name 'environment.checked' -RunId $runId -Data @{ ComputerName=$Environment.ComputerName; IsWindows11=[bool]$Environment.IsWindows11; Architecture=$Environment.Architecture; WingetAvailable=[bool]$Environment.WingetAvailable; WingetVersion=[string]$Environment.WingetVersion; PendingReboot=[bool]((@($Environment.PendingReboot)).Count -gt 0); Blockers=@($blockers); Warnings=@($Environment.Warnings + $warnings) }
+    foreach ($observation in @($observations.Values | Sort-Object Key)) {
+        Write-WhinsetEvent -Name 'package.detected' -RunId $runId -Data @{ PackageKey=$observation.Key; Status=$observation.Status; Reusable=$observation.Reusable; Origin=[string](Get-WhinsetStorageValue $observation 'Origin' ''); Version=[string](Get-WhinsetStorageValue $observation 'Version' ''); Detail=[string](Get-WhinsetStorageValue $observation 'Detail' '') }
+    }
+    Write-WhinsetEvent -Name 'plan.generated' -RunId $runId -Data @{ PlanHash=$planHash; OperationCount=$ordered.Count; ActionableOperationCount=$actionable.Count; MissingCount=$missing; AlreadyInstalledCount=$installed; UnknownCount=$unknown; RequiresElevation=$requiresElevation; UacPromptsExpected=$uacPrompts }
     return [pscustomobject][ordered]@{
         SchemaVersion = $script:WhinsetSchemaVersion
         WhinsetVersion = $script:WhinsetVersion

@@ -1,7 +1,7 @@
-﻿$script:WhinsetVersion = '2.5.3'
+﻿$script:WhinsetVersion = '2.6.0'
 $script:WhinsetSchemaVersion = 3
 $script:WhinsetStateSchemaVersion = 1
-$script:WhinsetAllowedCommands = @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration')
+$script:WhinsetAllowedCommands = @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration','cancel','contract')
 $script:WhinsetAllowedGroups = @('Core','Developer','AI','Engineering','Personal','Optional','Foundation')
 $script:WhinsetExitCodes = [ordered]@{
     Success          = 0

@@ -13,6 +13,7 @@
 | `src/Whinset/09-Setup.ps1` | 共同执行入口，汇总普通软件、WUTNet、配置保存为 `Results` |
 | `src/Whinset/03-Readiness.ps1` | 检查 WinGet，请求 App Installer 注册并复查 |
 | `src/Whinset/03-Reconcile.ps1` | 读取、兼容迁移和保存唯一权威 `settings.json` |
+| `src/Whinset/02-Contract.ps1` | 接口契约：JSON 结果契约、JSONL 事件协议、协作式取消 |
 | `src/Whinset/02-PackageRules.ps1` | 读取并校验目录中的 `Deployment` 软件规则 |
 | `config/packages.json` | 精确软件身份，以及安装目录、已有安装识别、EXE 检查规则 |
 | `src/Whinset/03-Storage.ps1` | 目录映射、卷绑定、按需初始化与环境路径 |
