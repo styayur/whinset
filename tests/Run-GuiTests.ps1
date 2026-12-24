@@ -1,0 +1,319 @@
+#requires -Version 5.1
+# GUI model, XAML and GUI/CLI consistency tests. No real installers, UAC prompts or user settings mutations are used.
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$root = Split-Path $PSScriptRoot -Parent
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('Whinset-gui-tests-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
+$script:oldMutexName = $env:WHINSET_MUTEX_NAME
+$script:oldStateRoot = $env:WHINSET_STATE_ROOT
+$script:oldStorageConfig = $env:WHINSET_STORAGE_CONFIG
+$env:WHINSET_MUTEX_NAME = 'Local\Whinset-gui-tests-' + $PID + '-' + [guid]::NewGuid().ToString('N')
+$script:passed = 0
+$script:failed = 0
+$script:skipped = 0
+$script:isWindowsHost = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+. (Join-Path $root 'ui/Whinset.Gui.Model.ps1')
+function Assert($Condition, [string]$Message = 'Assertion failed') { if (-not $Condition) { throw $Message } }
+function Assert-Throws([scriptblock]$Action, [string]$Pattern = '*') {
+    $caught = $false
+    try { & $Action | Out-Null } catch { $caught = $true; Assert ($_.Exception.Message -like $Pattern) "Unexpected error: $_" }
+    Assert $caught 'Expected an exception'
+}
+function Test([string]$Name, [scriptblock]$Action) {
+    try { & $Action; $script:passed++; Write-Output "PASS $Name" }
+    catch {
+        if ($_.Exception.Data.Contains('WhinsetTestSkip')) {
+            $script:skipped++; Write-Output "SKIP $Name : $($_.Exception.Message)"
+        } else {
+            $script:failed++; Write-Output "FAIL $Name : $_`n$($_.ScriptStackTrace)"
+        }
+    }
+}
+function Skip-Test([string]$Reason) {
+    $exception = New-Object InvalidOperationException($Reason)
+    $exception.Data['WhinsetTestSkip'] = $true
+    throw $exception
+}
+function Write-TestUtf8([string]$Path, [string]$Text, [bool]$Bom = $false) {
+    [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($Bom)))
+}
+
+try {
+    $viewPath = Join-Path $root 'ui/Whinset.Gui.ps1'
+    $modelPath = Join-Path $root 'ui/Whinset.Gui.Model.ps1'
+    $xamlPath = Join-Path $root 'ui/Whinset.Gui.xaml'
+    $launcherPath = Join-Path $root 'Whinset-GUI.cmd'
+
+    Test 'GUI view and model scripts parse without errors' {
+        foreach ($path in @($viewPath, $modelPath)) {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            Assert ($errors.Count -eq 0) "Parse errors in ${path}: $($errors | Out-String)"
+        }
+    }
+
+    Test 'GUI view drives whinset.ps1 through the CLI and never imports the module' {
+        $viewText = Get-Content -LiteralPath $viewPath -Raw -Encoding UTF8
+        Assert ($viewText -notmatch 'Import-Module') 'View must not import Whinset.psm1 directly'
+        Assert ($viewText.Contains('whinset.ps1')) 'View should reference whinset.ps1 CLI entrypoint'
+        Assert ($viewText.Contains('events.jsonl')) 'View should tail the events.jsonl realtime protocol'
+        $modelText = Get-Content -LiteralPath $modelPath -Raw -Encoding UTF8
+        Assert ($modelText -notmatch 'XamlReader|PresentationFramework') 'Model must stay free of WPF dependencies'
+    }
+
+    Test 'Launcher script targets Windows PowerShell with STA and the GUI entrypoint' {
+        Assert (Test-Path -LiteralPath $launcherPath) 'Whinset-GUI.cmd missing'
+        $cmd = Get-Content -LiteralPath $launcherPath -Raw
+        Assert ($cmd -match '-STA') 'Launcher must request -STA'
+        Assert ($cmd.Contains('ui\Whinset.Gui.ps1')) 'Launcher must run ui\Whinset.Gui.ps1'
+    }
+
+    Test 'XAML is well-formed and free of inline code-behind attributes' {
+        $xamlText = [IO.File]::ReadAllText($xamlPath, (New-Object Text.UTF8Encoding($false)))
+        [void][xml]$xamlText
+        foreach ($token in @('Click=', 'TextChanged=', 'MouseDoubleClick=', 'x:Class')) {
+            Assert (-not $xamlText.Contains($token)) "XAML must not contain $token (handlers belong in the view script)"
+        }
+    }
+
+    Test 'XAML loads via XamlReader and exposes every control referenced by the view' {
+        if (-not $script:isWindowsHost) { Skip-Test 'WPF requires Windows' }
+        if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { Skip-Test 'XamlReader.Load requires an STA thread' }
+        Add-Type -AssemblyName WindowsBase, PresentationFramework, PresentationCore
+        $xamlText = [IO.File]::ReadAllText($xamlPath, (New-Object Text.UTF8Encoding($false)))
+        $window = [System.Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xamlText)))
+        $viewText = Get-Content -LiteralPath $viewPath -Raw -Encoding UTF8
+        $match = [regex]::Match($viewText, "foreach \(\`$name in @\(([^)]+)\)\)")
+        Assert $match.Success 'Could not find control name list in view'
+        $names = @($match.Groups[1].Value -split ',' | ForEach-Object { $_.Trim().Trim("'") })
+        Assert ($names.Count -ge 25) "Expected at least 25 named controls, found $($names.Count)"
+        foreach ($name in $names) {
+            Assert ($null -ne $window.FindName($name)) "Control $name missing from loaded XAML"
+        }
+    }
+
+    Test 'Catalog loads schema 2 with the six default packages' {
+        $raw = Get-Content -LiteralPath (Join-Path $root 'config/packages.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $catalog = Get-WhinsetGuiCatalog -Path (Join-Path $root 'config/packages.json')
+        Assert ($catalog.SchemaVersion -eq 2) 'SchemaVersion'
+        Assert ($catalog.Packages.Count -eq @($raw.Packages).Count) 'Package count mismatch'
+        Assert ($catalog.Packages.Count -ge 6) 'Catalog too small'
+        foreach ($key in @('Notepad3','SevenZip','Git','GitHubCLI','fnm','uv')) {
+            Assert (@($catalog.Packages | Where-Object { $_.Key -eq $key }).Count -eq 1) "Default package $key missing"
+        }
+    }
+
+    Test 'Catalog rejects unsupported schema versions' {
+        $bad = Join-Path $testRoot 'bad-catalog.json'
+        Write-TestUtf8 $bad '{"SchemaVersion":99,"Packages":[]}'
+        Assert-Throws { Get-WhinsetGuiCatalog -Path $bad } '*Unsupported catalog schema*'
+    }
+
+    Test 'Settings path resolution honors WHINSET_STORAGE_CONFIG then WHINSET_STATE_ROOT' {
+        try {
+            $env:WHINSET_STORAGE_CONFIG = Join-Path $testRoot 'custom.json'
+            $env:WHINSET_STATE_ROOT = Join-Path $testRoot 'state'
+            Assert ((Get-WhinsetGuiSettingsPath) -eq $env:WHINSET_STORAGE_CONFIG) 'WHINSET_STORAGE_CONFIG priority'
+            Remove-Item Env:WHINSET_STORAGE_CONFIG
+            Assert ((Get-WhinsetGuiSettingsPath) -eq (Join-Path ([IO.Path]::GetFullPath($env:WHINSET_STATE_ROOT)) 'settings.json')) 'WHINSET_STATE_ROOT path'
+        } finally {
+            $env:WHINSET_STORAGE_CONFIG = $script:oldStorageConfig
+            $env:WHINSET_STATE_ROOT = $script:oldStateRoot
+        }
+    }
+
+    Test 'Valid settings documents pass validation' {
+        $doc = '{"SchemaVersion":1,"Selection":{"Packages":["Git","uv"]},"Storage":{"Layout":"SplitRoots","Roots":{"Apps":"D:\\apps"}}}' | ConvertFrom-Json
+        $result = Test-WhinsetGuiSettingsDocument -Document $doc
+        Assert $result.Ok ("Valid document rejected: " + ($result.Errors -join '; '))
+    }
+
+    Test 'Invalid settings documents are rejected with specific reasons' {
+        $cases = @(
+            @{ Json = '{"SchemaVersion":2,"Selection":{"Packages":["Git"]}}'; Pattern = '*SchemaVersion*' },
+            @{ Json = '{"SchemaVersion":1,"Selection":{"Packages":[]}}'; Pattern = '*empty*' },
+            @{ Json = ('{"SchemaVersion":1,"Selection":{"Packages":["Git' + [char]10 + 'whoami"]}}'); Pattern = '*selector*' },
+            @{ Json = '{"SchemaVersion":1,"Selection":{"Packages":["   "]}}'; Pattern = '*selector*' },
+            @{ Json = '{"SchemaVersion":1,"Selection":{"Packages":["Git"]},"Storage":{"Layout":"Temp","Roots":{}}}'; Pattern = '*Layout*' },
+            @{ Json = '{"SchemaVersion":1,"Selection":{"Packages":["Git"]},"Storage":{"Layout":"SplitRoots"}}'; Pattern = '*Roots*' },
+            @{ Json = '{"SchemaVersion":1,"Selection":{"Packages":["Git"]},"ArtifactSources":["not-an-object"]}'; Pattern = '*ArtifactSources*' }
+        )
+        foreach ($case in $cases) {
+            $doc = $case.Json | ConvertFrom-Json
+            $result = Test-WhinsetGuiSettingsDocument -Document $doc
+            Assert (-not $result.Ok) "Expected rejection for $($case.Json)"
+            Assert ((($result.Errors -join '; ') -like $case.Pattern)) "Expected $($case.Pattern) in $($result.Errors -join '; ')"
+        }
+        Assert (-not (Test-WhinsetGuiSettingsDocument -Document $null).Ok) '$null document must be rejected'
+    }
+
+    Test 'Non-JSON settings files fail validation without execution' {
+        $marker = Join-Path $testRoot 'should-not-exist.txt'
+        $psFile = Join-Path $testRoot 'evil.json'
+        Write-TestUtf8 $psFile ("`$x = New-Item -ItemType File -Path '$marker' -Force`n" + '{"SchemaVersion":1}')
+        $result = Test-WhinsetGuiSettingsFile -Path $psFile
+        Assert (-not $result.Ok) 'Script content must fail JSON validation'
+        Assert (-not (Test-Path -LiteralPath $marker)) 'Settings file was executed!'
+        Assert-Throws { Import-WhinsetGuiSettings -SourcePath $psFile -DestinationPath (Join-Path $testRoot 'imported/settings.json') } '*Import validation failed*'
+    }
+
+    Test 'Import copies validated bytes verbatim, keeps inert payload text unexecuted and backs up existing settings' {
+        $destDir = Join-Path $testRoot 'dest'
+        New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+        $dest = Join-Path $destDir 'settings.json'
+        Write-TestUtf8 $dest '{"SchemaVersion":1,"Selection":{"Packages":["Git"]}}'
+        $marker = Join-Path $testRoot 'payload-marker.txt'
+        $payload = 'Write text `" & New-Item ' + $marker + ' #'
+        $src = Join-Path $testRoot 'incoming.json'
+        $doc = [ordered]@{ SchemaVersion = 1; Selection = [ordered]@{ Packages = @('Git'); Note = $payload } }
+        Write-TestUtf8 $src ($doc | ConvertTo-Json -Depth 5)
+        $r = Import-WhinsetGuiSettings -SourcePath $src -DestinationPath $dest
+        Assert ($null -ne $r.Backup -and (Test-Path -LiteralPath $r.Backup)) 'Existing settings backup missing'
+        Assert ((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash) 'Import must be a byte-identical copy'
+        Assert (-not (Test-Path -LiteralPath $marker)) 'Imported string field was executed'
+        $reloaded = Test-WhinsetGuiSettingsFile -Path $dest
+        Assert $reloaded.Ok 'Imported file still valid'
+        # Unknown extra fields are tolerated by the validator as inert data.
+    }
+
+    Test 'Export enforces settings.json leaf name and writes UTF-8 without BOM' {
+        $src = Join-Path $testRoot 'export-src.json'
+        Write-TestUtf8 $src ('{"SchemaVersion":1,"Selection":{"Packages":["uv"]}}' + "`n")
+        Assert-Throws { Export-WhinsetGuiSettings -SourcePath $src -DestinationPath (Join-Path $testRoot 'out/whinset-config.json') } '*settings.json*'
+        $target = Join-Path $testRoot 'out/settings.json'
+        Export-WhinsetGuiSettings -SourcePath $src -DestinationPath $target | Out-Null
+        $bytes = [IO.File]::ReadAllBytes($target)
+        Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) 'Export must not write a UTF-8 BOM'
+        Assert ((Get-Content -LiteralPath $target -Raw).Trim() -eq '{"SchemaVersion":1,"Selection":{"Packages":["uv"]}}') 'Export content mismatch'
+    }
+
+    Test 'Get-WhinsetGuiSettings returns null for missing files and parses existing JSON' {
+        $missing = Join-Path $testRoot 'no-such-settings.json'
+        Assert ($null -eq (Get-WhinsetGuiSettings -Path $missing)) 'Missing file must return $null'
+        $existing = Join-Path $testRoot 'present-settings.json'
+        Write-TestUtf8 $existing '{"SchemaVersion":1,"Selection":{"Packages":["7zip"]}}'
+        Assert (@((Get-WhinsetGuiSettings -Path $existing).Selection.Packages)[0] -eq '7zip') 'Parsed packages'
+    }
+
+    Test 'ConvertFrom-WhinsetGuiJson tolerates leading session log lines' {
+        $doc = ConvertFrom-WhinsetGuiJson -Text ("[2026-12-25] session log: started`n" + '{"Ok":true,"Value":42}')
+        Assert $doc.Ok 'Ok'
+        Assert ($doc.Value -eq 42) 'Value'
+    }
+
+    Test 'Convert-WhinsetGuiDoctor maps health status and checks' {
+        $json = '{"Ok":true,"Status":"Healthy","Checks":[{"Name":"WinGet","Status":"PASS","Detail":"1.30"},{"Name":"Reboot","Status":"WARN","Detail":"pending"}],"Failures":[]}'
+        $d = Convert-WhinsetGuiDoctor -Json $json
+        Assert $d.Ok 'Doctor Ok'
+        Assert ($d.Checks.Count -eq 2 -and $d.Checks[1].Status -eq 'WARN') 'Doctor checks'
+    }
+
+    Test 'Convert-WhinsetGuiPlan maps keys, statuses, elevation and storage' {
+        $json = @'
+{"PlanHash":"abc123","RunId":"r1","CatalogVersion":"3.0.0-alpha.1",
+ "Selection":{"SelectedCount":2,"MissingCount":1,"AlreadyInstalledCount":1,"UnknownCount":0},
+ "Summary":{"RequiresElevation":true},
+ "Storage":{"Layout":"SplitRoots","Roots":{"Apps":"D:\\apps"}},
+ "Operations":[
+   {"Id":"package:Git","PackageKey":"Git","Name":"Git","PlannedAction":"Install","Version":"2.50.0","InstallLocation":"D:\\apps\\Git","Observation":{"Status":"Missing","Detail":"not found"}},
+   {"Id":"config:storage","Name":"Storage","Action":"VerifyStorage","InventoryStatus":"Known","Kind":"Config","Observation":null}
+ ],
+ "Blockers":[],"Warnings":["w1"]}
+'@
+        $p = Convert-WhinsetGuiPlan -Json $json
+        Assert ($p.PlanHash -eq 'abc123' -and $p.RequiresElevation) 'Plan metadata'
+        Assert ($p.SelectedCount -eq 2 -and $p.MissingCount -eq 1 -and $p.AlreadyInstalledCount -eq 1) 'Selection counts'
+        Assert ($p.Operations.Count -eq 2) 'Operation count'
+        Assert ($p.Operations[0].Key -eq 'Git' -and $p.Operations[0].Status -eq 'Missing' -and $p.Operations[0].InstallLocation -eq 'D:\apps\Git') 'Package op mapping'
+        $pv = Convert-WhinsetGuiPlan -Json '{"Operations":[{"PackageKey":"Git","Observation":{"Status":"Installed","Version":"2.56.1"}}]}'
+        Assert ($pv.Operations[0].Version -eq '2.56.1') 'Version should fall back to Observation.Version'
+        Assert ($p.Operations[1].Key -eq 'config:storage' -and $p.Operations[1].PlannedAction -eq 'VerifyStorage' -and $p.Operations[1].Status -eq 'Known') 'Fallback op mapping'
+        Assert ($p.Warnings.Count -eq 1) 'Warnings'
+    }
+
+    Test 'Convert-WhinsetGuiApplyResult preserves contract states distinct from installer exit facts' {
+        $json = @'
+{"Ok":false,"ExitCode":1,"Status":"OperationFailed","RunId":"r2","PlanHash":"def",
+ "Contract":{"Items":[
+   {"Id":"package:A","Name":"A","State":"Verified","Location":"D:\\a","FailureReason":"","RestartRequired":false},
+   {"Id":"package:B","Name":"B","State":"InstallFailed","Location":"D:\\b","FailureReason":"hash mismatch","RestartRequired":false},
+   {"Id":"package:C","Name":"C","State":"InstalledUnverified","Location":"","FailureReason":"verification not confirmed","RestartRequired":true}
+ ]}}
+'@
+        $r = Convert-WhinsetGuiApplyResult -Json $json
+        Assert (-not $r.Ok -and $r.ExitCode -eq 1) 'Apply result metadata'
+        Assert ($r.Items.Count -eq 3) 'Contract item count'
+        Assert ($r.Items[1].State -eq 'InstallFailed' -and $r.Items[1].FailureReason -eq 'hash mismatch') 'Failure mapping'
+        Assert ($r.Items[2].State -eq 'InstalledUnverified' -and $r.Items[2].RestartRequired) 'Unverified state and restart flag'
+    }
+
+    Test 'Get-WhinsetGuiNewEvents tails incrementally and skips malformed lines' {
+        $evPath = Join-Path $testRoot 'events-tail.jsonl'
+        Write-TestUtf8 $evPath ("`n" + '{"Event":"session.started","RunId":"r1"}' + "`nnot-json`n")
+        $first = Get-WhinsetGuiNewEvents -Path $evPath -StartLine 0
+        Assert ($first.Events.Count -eq 1 -and $first.Events[0].Event -eq 'session.started') 'First batch'
+        Assert ($first.NextLine -eq 3) "NextLine should be 3, got $($first.NextLine)"
+        Add-Content -LiteralPath $evPath -Value ('{"Event":"package.completed","RunId":"r1"}') -Encoding UTF8
+        $second = Get-WhinsetGuiNewEvents -Path $evPath -StartLine $first.NextLine
+        Assert ($second.Events.Count -eq 1 -and $second.Events[0].Event -eq 'package.completed') 'Second batch'
+        $none = Get-WhinsetGuiNewEvents -Path (Join-Path $testRoot 'missing-events.jsonl') -StartLine 0
+        Assert ($none.Events.Count -eq 0 -and $none.NextLine -eq 0) 'Missing events file'
+    }
+
+    Test 'Drive report returns local fixed disks with consistent numbers on Windows' {
+        if (-not $script:isWindowsHost) { Skip-Test 'Windows drive report' }
+        $drives = @(Get-WhinsetGuiDriveReport)
+        Assert ($drives.Count -ge 1) 'Expected at least one fixed disk'
+        foreach ($d in $drives) {
+            Assert ($d.Letter -match '^[A-Z]:$') "Drive letter format: $($d.Letter)"
+            Assert ($d.SizeGB -gt 0 -and $d.FreeGB -le $d.SizeGB) 'Drive sizes'
+        }
+    }
+
+    Test 'GUI plan model matches live whinset.ps1 CLI plan output (comma-separated -Package)' {
+        if (-not $script:isWindowsHost) { Skip-Test 'CLI child process requires Windows host in this suite' }
+        $stateRoot = Join-Path $testRoot ('state-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null
+        $previousState = $env:WHINSET_STATE_ROOT
+        try {
+            $env:WHINSET_STATE_ROOT = $stateRoot
+            $hostExe = (Get-Process -Id $PID).Path
+            $outPath = Join-Path $stateRoot 'plan-stdout.txt'
+            $errPath = Join-Path $stateRoot 'plan-stderr.txt'
+            $argString = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $root 'whinset.ps1') + '" plan -Package Git,Notepad3 -Json'
+            $proc = Start-Process -FilePath $hostExe -ArgumentList $argString -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+            $exit = $proc.ExitCode
+            $rawOut = [IO.File]::ReadAllText($outPath, [Text.Encoding]::UTF8)
+            $errText = if (Test-Path -LiteralPath $errPath) { [IO.File]::ReadAllText($errPath, [Text.Encoding]::UTF8) } else { '' }
+            $raw = ConvertFrom-WhinsetGuiJson -Text $rawOut
+            Assert ($null -ne $raw.PlanHash) "CLI did not return a plan JSON (exit $exit): $rawOut $errText"
+            $mapped = Convert-WhinsetGuiPlan -Json $rawOut
+            Assert ($mapped.PlanHash -eq [string]$raw.PlanHash) 'PlanHash mismatch between GUI model and CLI'
+            Assert ($mapped.SelectedCount -eq 2) "Comma-separated -Package must select 2 packages, got $($mapped.SelectedCount)"
+            Assert ($mapped.CatalogVersion -eq [string]$raw.CatalogVersion) 'CatalogVersion mismatch'
+            $pkgOps = @($mapped.Operations | Where-Object { $_.Key -in @('Git','Notepad3') })
+            Assert ($pkgOps.Count -eq 2) "Expected Git and Notepad3 package operations, got $($pkgOps.Count)"
+            foreach ($key in @('Git','Notepad3')) {
+                $rawOp = @($raw.Operations | Where-Object { $_.PackageKey -eq $key })[0]
+                $guiOp = @($pkgOps | Where-Object { $_.Key -eq $key })[0]
+                Assert ([string]$guiOp.InstallLocation -eq [string]$rawOp.InstallLocation) "InstallLocation mismatch for $key"
+            }
+            $rawRoots = Get-WhinsetStorageValueSafe (Get-WhinsetStorageValueSafe $raw 'Storage' $null) 'Roots' $null
+            if ($null -ne $rawRoots) {
+                Assert (@($mapped.Storage.Roots.PSObject.Properties).Count -eq 10) 'Storage roots should expose 10 roles'
+            }
+        } finally {
+            $env:WHINSET_STATE_ROOT = $previousState
+        }
+    }
+} finally {
+    if ($null -ne $script:oldMutexName) { $env:WHINSET_MUTEX_NAME = $script:oldMutexName } else { Remove-Item Env:WHINSET_MUTEX_NAME -ErrorAction SilentlyContinue }
+    $env:WHINSET_STATE_ROOT = $script:oldStateRoot
+    $env:WHINSET_STORAGE_CONFIG = $script:oldStorageConfig
+    Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Output ''
+Write-Output "Whinset GUI tests: $script:passed passed, $script:failed failed, $script:skipped skipped."
+if ($script:failed -gt 0) { exit 1 }
+exit 0

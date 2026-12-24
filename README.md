@@ -30,6 +30,10 @@ Whinset keeps verified installations, respects hash and signature failures and l
 
 Software normally goes under `D:\apps`, state under `D:\data\whinset` and caches under `D:\cache`. A missing or replaced bound volume stops affected operations. Windows metadata and installers with fixed paths may still write to the system drive.
 
+### GUI prerelease (v3.0.0-alpha.1)
+
+A native WPF GUI is available as the public Prerelease `v3.0.0-alpha.1` (stable Latest remains `v2.6.0`). Extract `Whinset-v3.0.0-alpha.1.zip` and double-click `Whinset-GUI.cmd` to open the normal-privilege interface for environment checks, package selection (default six preselected), plan review, storage inspection, validated non-executable `settings.json` import/export and live JSONL run monitoring. `Run.bat` and the CLI remain unchanged. See [docs/gui.md](docs/gui.md).
+
 [Configuration](docs/configuration.md) · [CLI](docs/cli.md) · [Recovery](docs/recovery.md) · [Security model](docs/security-model.md) · [Validation](VALIDATION.md) · [Changes](docs/CHANGES-light.md)
 
 ## License

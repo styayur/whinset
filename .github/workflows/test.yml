@@ -30,6 +30,9 @@ jobs:
       - name: Contract and event protocol on Windows PowerShell 5.1
         shell: powershell
         run: ./tests/Run-ContractTests.ps1
+      - name: GUI model and XAML on Windows PowerShell 5.1
+        shell: powershell
+        run: ./tests/Run-GuiTests.ps1
       - name: Security and recovery on Windows PowerShell 5.1
         shell: powershell
         run: ./tests/Run-HardeningTests.ps1 -EvidencePath "$env:RUNNER_TEMP/hardening-ps51.json"
@@ -55,6 +58,9 @@ jobs:
       - name: Contract and event protocol on PowerShell 7
         shell: pwsh
         run: ./tests/Run-ContractTests.ps1
+      - name: GUI model and XAML on PowerShell 7
+        shell: pwsh
+        run: ./tests/Run-GuiTests.ps1
       - name: Security and recovery on PowerShell 7
         shell: pwsh
         run: ./tests/Run-HardeningTests.ps1 -EvidencePath "$env:RUNNER_TEMP/hardening-ps7.json"

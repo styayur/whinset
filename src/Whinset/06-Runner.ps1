@@ -150,7 +150,7 @@ function Invoke-WhinsetOfficialDownload {
             $request.Timeout = 60000
             $request.ReadWriteTimeout = 120000
             $request.KeepAlive = $false
-            $request.UserAgent = 'Whinset/2.6.0'
+            $request.UserAgent = 'Whinset/3.0.0-alpha.1'
             $request.AutomaticDecompression = [Net.DecompressionMethods]::None
             $defaultProxy = [Net.WebRequest]::DefaultWebProxy
             if ($null -ne $defaultProxy) { $request.Proxy = $defaultProxy }

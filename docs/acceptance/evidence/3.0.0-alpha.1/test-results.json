@@ -1,0 +1,25 @@
+{
+  "Version": "3.0.0-alpha.1",
+  "ObservedDate": "2026-12-25",
+  "HostOS": "Microsoft Windows 11 10.0.26300",
+  "Engines": {
+    "Windows PowerShell 5.1": {
+      "Run-Tests.ps1": { "ExitCode": 0, "Passed": 30, "Failed": 0, "Skipped": 0 },
+      "Run-WhinsetTests.ps1": { "ExitCode": 0, "Passed": 29, "Failed": 0, "Skipped": 0 },
+      "Run-ContractTests.ps1": { "ExitCode": 0, "Passed": 15, "Failed": 0, "Skipped": 0 },
+      "Run-HardeningTests.ps1": { "ExitCode": 0, "Passed": 27, "Failed": 0, "NotRun": 0 },
+      "Run-ShellTests.ps1": { "ExitCode": 0, "Passed": 13, "Failed": 0 },
+      "Run-GuiTests.ps1": { "ExitCode": 0, "Passed": 21, "Failed": 0, "Skipped": 0 }
+    },
+    "PowerShell 7": {
+      "PwshVersion": "7.7.0",
+      "Run-Tests.ps1": { "ExitCode": 0, "Passed": 30, "Failed": 0, "Skipped": 0 },
+      "Run-WhinsetTests.ps1": { "ExitCode": 0, "Passed": 29, "Failed": 0, "Skipped": 0 },
+      "Run-ContractTests.ps1": { "ExitCode": 0, "Passed": 15, "Failed": 0, "Skipped": 0 },
+      "Run-HardeningTests.ps1": { "ExitCode": 0, "Passed": 27, "Failed": 0, "NotRun": 0 },
+      "Run-ShellTests.ps1": { "ExitCode": 0, "Passed": 13, "Failed": 0 },
+      "Run-GuiTests.ps1": { "ExitCode": 0, "Passed": 21, "Failed": 0, "Skipped": 0 }
+    }
+  },
+  "Notes": "All counts above were observed locally on a real Windows 11 machine (not emulated). After the final view checkbox-sync refinement, Run-GuiTests.ps1 was rerun on both engines with exit code 0 (21/21); non-GUI suites do not load UI scripts. GitHub Actions exact-head results are additionally enforced by test.yml (windows-powershell, powershell-core, shell-compatibility, release-reproducibility) and release.yml on tag v3.0.0-alpha.1."
+}

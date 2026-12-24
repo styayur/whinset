@@ -22,11 +22,11 @@ $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('Whinset-stage-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 try {
-    foreach ($file in @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','Run.bat','Start-Whinset.cmd','Prepare-Whinset.cmd','Open-DevShell.cmd','START-HERE.zh-CN.txt','README.md','VALIDATION.md','LICENSE','CONTRIBUTING.md','SECURITY.md','AGENTS.md','index.html','.nojekyll','Setupnewpc.ps1','SetupNewPC_Optimized.ps1','Install-Applications.WithConfirmation.ps1')) {
+    foreach ($file in @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','Run.bat','Start-Whinset.cmd','Prepare-Whinset.cmd','Open-DevShell.cmd','START-HERE.zh-CN.txt','README.md','VALIDATION.md','LICENSE','CONTRIBUTING.md','SECURITY.md','AGENTS.md','index.html','.nojekyll','Setupnewpc.ps1','SetupNewPC_Optimized.ps1','Install-Applications.WithConfirmation.ps1','Whinset-GUI.cmd')) {
         $source = Join-Path $root $file
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $stage $file) -Force }
     }
-    foreach ($directory in @('config','src','examples','tests','legacy','bootstrap','scripts','.github')) {
+    foreach ($directory in @('config','src','examples','tests','legacy','bootstrap','scripts','.github','ui')) {
         $source = Join-Path $root $directory
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $stage $directory) -Recurse -Force }
     }
@@ -34,7 +34,7 @@ try {
     # the repository instead of competing with the current startup instructions.
     $docsStage = Join-Path $stage 'docs'
     New-Item -ItemType Directory -Path $docsStage -Force | Out-Null
-    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','interface-contract.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md')) {
+    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','interface-contract.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md','gui.md')) {
         $source = Join-Path $root ('docs/' + $name)
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $docsStage $name) -Force }
     }
@@ -46,7 +46,7 @@ try {
             Copy-Item -LiteralPath $source -Destination $destination -Recurse -Force
         }
     }
-    $textExtensions = @('.ps1','.psm1','.psd1','.py','.json','.md','.yml','.yaml','.html','.svg','.toml','.txt','.cmd','.bat','.sh','.nu')
+    $textExtensions = @('.ps1','.psm1','.psd1','.py','.json','.md','.yml','.yaml','.html','.svg','.toml','.txt','.cmd','.bat','.sh','.nu','.xaml')
     foreach ($file in @(Get-ChildItem -LiteralPath $stage -File -Recurse)) {
         $extension = $file.Extension.ToLowerInvariant()
         $isNamedText = $file.Name -in @('LICENSE','.gitignore')
