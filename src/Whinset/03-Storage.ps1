@@ -19,6 +19,7 @@ function Assert-WhinsetStorageFields {
 function Resolve-WhinsetDataRoot {
     param([AllowEmptyString()][string]$DataRoot = '')
     if ([string]::IsNullOrWhiteSpace($DataRoot)) { return '' }
+    if ($DataRoot -cne $DataRoot.Trim()) { throw 'Storage paths must not have leading or trailing whitespace.' }
     $value = $DataRoot.Trim().Replace('/','\').TrimEnd('\')
     if ($value -notmatch '^[A-Za-z]:\\[^\\]') { throw 'DataRoot/storage paths must be absolute local directories, for example D:\apps. Drive roots and network paths are unsupported.' }
     $drive = $value.Substring(0,2).ToUpperInvariant()

@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # GUI model, XAML and GUI/CLI consistency tests. No real installers, UAC prompts or user settings mutations are used.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -307,6 +307,69 @@ try {
             $env:WHINSET_STATE_ROOT = $previousState
         }
     }
+
+    Test 'Four-stage workflow tabs are ordered Select, Review, Execute, Result with ContractGrid on Result' {
+        if (-not $script:isWindowsHost) { Skip-Test 'WPF requires Windows' }
+        if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { Skip-Test 'XamlReader.Load requires an STA thread' }
+        Add-Type -AssemblyName WindowsBase, PresentationFramework, PresentationCore
+        $xamlText = [IO.File]::ReadAllText($xamlPath, (New-Object Text.UTF8Encoding($false)))
+        $window = [System.Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xamlText)))
+        $tabs = $window.FindName('MainTabs')
+        Assert ($null -ne $tabs) 'MainTabs missing'
+        $headers = @($tabs.Items | ForEach-Object { [string]$_.Header })
+        Assert ($headers[0] -like '1 *Select*' -and $headers[1] -like '2 *Review*' -and $headers[2] -like '3 *Execute*' -and $headers[3] -like '4 *Result*') "Unexpected four-stage headers: $($headers -join ' | ')"
+        $resultText = [string]$window.FindName('ResultBannerText').Text
+        Assert ($resultText -match 'Not run' -and $resultText -match '尚未执行') "Initial Result banner must be honest: $resultText"
+        Assert ($window.FindName('ContractGrid').Parent.Parent.Tag -ne 'Execute')
+        $execPanel = $window.FindName('RunProgressBar')
+        Assert ($execPanel.IsIndeterminate) 'Progress bar must be indeterminate (never fabricate percent)'
+    }
+
+    Test 'Package filter model handles All, Default, Installed, NotInstalled and text without losing selections' {
+        $rows = @(
+            [pscustomobject]@{ Key='Git'; Name='Git'; StatusText='Missing' },
+            [pscustomobject]@{ Key='Notepad3'; Name='Notepad3'; StatusText='Installed' },
+            [pscustomobject]@{ Key='GitHubCLI'; Name='GitHub CLI'; StatusText='' }
+        )
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'All' }).Count -eq 3)
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'Default' }).Count -eq 3)
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'Installed' }).Count -eq 1)
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'NotInstalled' }).Count -eq 2)
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Text 'github' -Filter 'Default' }).Count -eq 1)
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Text 'zzz-none' }).Count -eq 0)
+    }
+
+    Test 'Selector validation rejects leading-dash and path traversal keys' {
+        foreach ($bad in @('-evil', '..\evil', 'a/b', 'a b')) {
+            $doc = [pscustomobject]@{ SchemaVersion=1; Selection=[pscustomobject]@{ Packages=@($bad) } }
+            Assert (-not (Test-WhinsetGuiSettingsDocument -Document $doc).Ok) "Selector '$bad' must be rejected"
+        }
+    }
+
+    Test 'Event progress model summarizes started, completed, failed and banner states' {
+        $events = @(
+            [pscustomobject]@{ Event='package.started'; OperationId='a' },
+            [pscustomobject]@{ Event='package.started'; OperationId='b' },
+            [pscustomobject]@{ Event='package.completed'; OperationId='a' },
+            [pscustomobject]@{ Event='package.failed'; OperationId='b' },
+            [pscustomobject]@{ Event='restart.required' }
+        )
+        $ep = Get-WhinsetGuiEventProgress -Events $events
+        Assert ($ep.StartedCount -eq 2 -and $ep.CompletedCount -eq 1 -and $ep.FailedCount -eq 1 -and $ep.FinishedCount -eq 2 -and $ep.Indeterminate)
+        Assert (-not [string]::IsNullOrWhiteSpace($ep.BannerText))
+    }
+
+    Test 'Contract summary model and result export produce honest JSON' {
+        $items = @([pscustomobject]@{ Name='Git'; State='Verified'; Location='D:\apps\Git'; FailureReason='' }, [pscustomobject]@{ Name='A'; State='InstallFailed'; Location=''; FailureReason='token=exportsecret123' })
+        $cs = Get-WhinsetGuiContractSummary -Items $items -ExitCode 1 -Status 'OperationFailed' -FailureReason 'token=exportsecret123'
+        Assert (-not $cs.Ok -and $cs.ExitCode -eq 1 -and $cs.Counts.Verified -eq 1 -and $cs.Counts.InstallFailed -eq 1)
+        $text = ConvertTo-WhinsetGuiResultExportText -Summary $cs
+        $back = $text | ConvertFrom-Json
+        Assert ($back.ExitCode -eq 1 -and @($back.Items).Count -eq 2 -and $back.Counts.Verified -eq 1)
+        $cs0 = Get-WhinsetGuiContractSummary -Items @() -ExitCode 3 -Status 'Canceled'
+        Assert ($cs0.Cancelled -and -not $cs0.Ok)
+    }
+
 } finally {
     if ($null -ne $script:oldMutexName) { $env:WHINSET_MUTEX_NAME = $script:oldMutexName } else { Remove-Item Env:WHINSET_MUTEX_NAME -ErrorAction SilentlyContinue }
     $env:WHINSET_STATE_ROOT = $script:oldStateRoot

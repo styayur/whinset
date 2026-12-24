@@ -13,7 +13,7 @@ function Get-WhinsetWingetVersion {
         $result = Invoke-WhinsetExternalCommand -FilePath 'winget.exe' -ArgumentList @('--version') -TimeoutSeconds 30
         $text = "$($result.Output) $($result.Error)".Trim()
         $version = $null
-        if ($text -match 'v?(\d+\.\d+\.\d+)') { $version = $Matches[1] }
+        if ($text -match '(?m)^\s*v?(\d+\.\d+\.\d+)\s*$') { $version = $Matches[1] } elseif ($text -match 'v?(\d+\.\d+\.\d+)') { $version = $Matches[1] }
         return [pscustomobject][ordered]@{ Available = $result.Success; Version = $version; Output = $text; ExitCode = $result.ExitCode }
     } catch {
         return [pscustomobject][ordered]@{ Available = $false; Version = $null; Output = $_.Exception.Message; ExitCode = $null }

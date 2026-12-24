@@ -1,0 +1,181 @@
+{
+  "Version": "3.0.0-beta.1",
+  "ObservedDate": "2026-12-25",
+  "HostOS": "Microsoft Windows 11 10.0.26300 (build 26300)",
+  "Engines": {
+    "Windows PowerShell 5.1": {
+      "Run-Tests.ps1": {
+        "ExitCode": 0,
+        "Passed": 30,
+        "Failed": 0,
+        "SummaryLine": "30 passed; 0 failed",
+        "Skipped": 0
+      },
+      "Run-WhinsetTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 29,
+        "Failed": 0,
+        "SummaryLine": "29 passed; 0 failed; 0 skipped",
+        "Skipped": 0
+      },
+      "Run-ContractTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 15,
+        "Failed": 0,
+        "SummaryLine": "Whinset contract tests: 15 passed, 0 failed, 0 skipped.",
+        "Skipped": 0
+      },
+      "Run-HardeningTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 27,
+        "Failed": 0,
+        "SummaryLine": "27 passed; 0 failed; 0 not run",
+        "Skipped": 0
+      },
+      "Run-ShellTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 13,
+        "Failed": 0,
+        "SummaryLine": "13 passed; 0 failed"
+      },
+      "Run-GuiTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 26,
+        "Failed": 0,
+        "SummaryLine": "Whinset GUI tests: 26 passed, 0 failed, 0 skipped.",
+        "Skipped": 0
+      },
+      "Run-GenesisSecurityTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 20,
+        "Failed": 0,
+        "SummaryLine": "PASS: 20 Genesis security checks; native Windows permissions and UAC NOT RUN; local multi-user isolation is not a product guarantee."
+      },
+      "Run-ExecutionRegressionTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 18,
+        "Failed": 0,
+        "SummaryLine": "18 passed; 0 failed"
+      },
+      "Run-PackageRulesTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 14,
+        "Failed": 0,
+        "SummaryLine": "Passed: 14; Failed: 0"
+      },
+      "Run-GenesisStorageTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 42,
+        "Failed": 0,
+        "SummaryLine": "42 passed; 0 failed; Windows-native volume, ACL and installer acceptance not run"
+      },
+      "Run-BetaSecurityTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 23,
+        "Failed": 0,
+        "SummaryLine": "Beta security tests: 23 passed, 0 failed"
+      },
+      "Run-BetaReliabilityTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 16,
+        "Failed": 0,
+        "SummaryLine": "Beta reliability tests: 16 passed, 0 failed"
+      }
+    },
+    "PowerShell 7": {
+      "PwshVersion": "7.7.0",
+      "Run-Tests.ps1": {
+        "ExitCode": 0,
+        "Passed": 30,
+        "Failed": 0,
+        "SummaryLine": "30 passed; 0 failed",
+        "Skipped": 0
+      },
+      "Run-WhinsetTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 29,
+        "Failed": 0,
+        "SummaryLine": "29 passed; 0 failed; 0 skipped",
+        "Skipped": 0
+      },
+      "Run-ContractTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 15,
+        "Failed": 0,
+        "SummaryLine": "Whinset contract tests: 15 passed, 0 failed, 0 skipped.",
+        "Skipped": 0
+      },
+      "Run-HardeningTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 27,
+        "Failed": 0,
+        "SummaryLine": "27 passed; 0 failed; 0 not run",
+        "Skipped": 0
+      },
+      "Run-ShellTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 13,
+        "Failed": 0,
+        "SummaryLine": "13 passed; 0 failed"
+      },
+      "Run-GuiTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 26,
+        "Failed": 0,
+        "SummaryLine": "Whinset GUI tests: 26 passed, 0 failed, 0 skipped.",
+        "Skipped": 0
+      },
+      "Run-GenesisSecurityTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 20,
+        "Failed": 0,
+        "SummaryLine": "PASS: 20 Genesis security checks; native Windows permissions and UAC NOT RUN; local multi-user isolation is not a product guarantee."
+      },
+      "Run-ExecutionRegressionTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 18,
+        "Failed": 0,
+        "SummaryLine": "18 passed; 0 failed"
+      },
+      "Run-PackageRulesTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 14,
+        "Failed": 0,
+        "SummaryLine": "Passed: 14; Failed: 0"
+      },
+      "Run-GenesisStorageTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 42,
+        "Failed": 0,
+        "SummaryLine": "42 passed; 0 failed; Windows-native volume, ACL and installer acceptance not run"
+      },
+      "Run-BetaSecurityTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 23,
+        "Failed": 0,
+        "SummaryLine": "Beta security tests: 23 passed, 0 failed"
+      },
+      "Run-BetaReliabilityTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 16,
+        "Failed": 0,
+        "SummaryLine": "Beta reliability tests: 16 passed, 0 failed"
+      }
+    }
+  },
+  "StaticAndMetadataChecks": {
+    "PSScriptAnalyzer": {
+      "Version": "1.25.0",
+      "Severity": "Error",
+      "Findings": 0
+    },
+    "PowerShellParseErrors": 0,
+    "CatalogDependencyCycles": 0,
+    "VersionJsonExitCode": 0,
+    "DoctorJsonExitCodeObserved": 0
+  },
+  "NotRunLocally": {
+    "tests/Run-DisposablePackageTest.ps1": "Requires GitHub-hosted disposable runner environment ($env:GITHUB_ACTIONS -eq 'true' and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'); delegated to GitHub Actions CI."
+  },
+  "Notes": "All counts above were observed locally on a real Windows 11 machine (not emulated) with exit code 0 for every listed suite. Run-GuiTests.ps1 was re-run on both engines after the package-status Kind filter fix (26/26). Run-WhinsetTests.ps1 was re-run after the Bootstrap.ps1 AssetSuffix fix (29/29), and Run-BetaReliabilityTests.ps1 (16/16 including the new bootstrap asset-suffix pinning test) ran after that patch. Unit and GUI suites use mocks/temp fixtures and never performed a real package installation or real external download. Exact-head GitHub Actions results are additionally enforced by test.yml and release.yml."
+}

@@ -1,6 +1,7 @@
 ﻿param(
     [Parameter(Mandatory)][string]$Version,
     [string]$OutputDirectory = '',
+    [string]$AssetSuffix = '',
     [switch]$LocalBundle,
     [switch]$WriteBootstrap,
     [switch]$VerifyBootstrap
@@ -15,6 +16,7 @@ $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'src/Whinset/01-Utilities.ps1')
 . (Join-Path $root 'scripts/Bootstrap.ps1')
 if ($Version -ne ('v' + $script:WhinsetVersion)) { throw 'The archive version must match the current source version; published release identities cannot be reused for modified files.' }
+if ($AssetSuffix -cnotmatch '^$|^[A-Za-z0-9.-]+$') { throw 'AssetSuffix may only be empty or letters, digits, dots and hyphens.' }
 if ($LocalBundle -and ($WriteBootstrap -or $VerifyBootstrap)) { throw 'LocalBundle does not publish or change a remote bootstrap. Do not combine it with bootstrap options.' }
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path ([IO.Path]::GetTempPath()) ('Whinset-release-' + [guid]::NewGuid().ToString('N')) }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
@@ -34,7 +36,7 @@ try {
     # the repository instead of competing with the current startup instructions.
     $docsStage = Join-Path $stage 'docs'
     New-Item -ItemType Directory -Path $docsStage -Force | Out-Null
-    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','interface-contract.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md','gui.md')) {
+    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','interface-contract.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md','gui.md','install-reliability.md','agent-automation.md')) {
         $source = Join-Path $root ('docs/' + $name)
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $docsStage $name) -Force }
     }
@@ -59,7 +61,7 @@ try {
         [IO.File]::WriteAllText($file.FullName, $text, $encoding)
     }
 
-    $archiveName = "Whinset-$Version.zip"
+    $archiveName = "Whinset-$Version$AssetSuffix.zip"
     $archivePath = Join-Path $OutputDirectory $archiveName
     $python = Get-Command python.exe -ErrorAction SilentlyContinue
     if (-not $python) { $python = Get-Command python -ErrorAction SilentlyContinue }
@@ -75,6 +77,7 @@ try {
             Version = $Version
             Sha256 = $archiveHash
             OutputPath = $bootstrapPath
+            AssetSuffix = $AssetSuffix
         }
         $null = New-WhinsetBootstrapFile @bootstrapArgs
     }

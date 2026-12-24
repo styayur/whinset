@@ -1,0 +1,79 @@
+{
+  "Release": "v3.0.0-beta.1",
+  "StableEligible": false,
+  "PolicyNote": "Prerelease Orchestration (beta.1). StableEligible is false by policy: this is a public Prerelease and must not become Latest (Latest remains v2.6.0). PASS entries are backed by observed dual-engine local runs on Windows 11 and live UIAutomation GUI observations. Real-installer execution through the GUI, UAC accept/deny prompts, clean-machine end-to-end installs, settings-import real installs, network-interruption/reboot recovery and Authenticode signing remain NOT RUN.",
+  "Checks": [
+    {
+      "Id": "P1",
+      "Name": "Windows PowerShell 5.1 suites: Run-Tests (30), Run-WhinsetTests (29), Run-ContractTests (15), Run-HardeningTests (27), Run-ShellTests (13), Run-GuiTests (26), Run-GenesisSecurityTests (20), Run-ExecutionRegressionTests (18), Run-PackageRulesTests (14), Run-GenesisStorageTests (42), Run-BetaSecurityTests (23), Run-BetaReliabilityTests (16) — all exit 0, 0 failed",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.1/test-results.json"
+    },
+    {
+      "Id": "P2",
+      "Name": "PowerShell 7.7.0 suites: same 12 suites as P1 — all exit 0, 0 failed",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.1/test-results.json"
+    },
+    {
+      "Id": "S1",
+      "Name": "Beta security tests: Run-BetaSecurityTests.ps1 (23 passed on PS 5.1 and PS 7) and PSScriptAnalyzer 1.25.0 Severity Error = 0 findings",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.1/test-results.json"
+    },
+    {
+      "Id": "R1",
+      "Name": "Install reliability tests: Run-BetaReliabilityTests.ps1 (16 passed on PS 5.1 and PS 7, including Bootstrap AssetSuffix URL pinning and integrity verification)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.1/test-results.json"
+    },
+    {
+      "Id": "G1",
+      "Name": "GUI tests: Run-GuiTests.ps1 (26 passed, 0 failed, 0 skipped on PS 5.1 STA and PS 7 STA, including four-stage tabs, filters preserving selection, Kind-scoped status update, contract summary and export refusal model)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.1/test-results.json"
+    },
+    {
+      "Id": "G2",
+      "Name": "Live GUI launch, default six selection, filters/empty state, real plan generation (6/6 already installed), fnm/uv Kind status fix verification, review-before-start gating, Result initial banner, non-blocking export refusal and read-only recover inspection observed via UIAutomation on Windows 11 (Start never clicked)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.1/live-gui-beta.md"
+    },
+    {
+      "Id": "W1",
+      "Name": "Real package installation (apply) initiated from the GUI Start button (actual download and install of packages)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W2",
+      "Name": "Real same-user UAC accept and deny prompt clicks triggered via GUI elevated apply",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W3",
+      "Name": "Clean-machine Windows 11 end-to-end provisioning (GUI and fresh ZIP bootstrap on a machine without dev tools)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W4",
+      "Name": "Settings import (GUI or preset) applied end-to-end into a real package installation",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W5",
+      "Name": "Real reboot continuation (3010 -> recover -Retry), network interruption/resume recovery, and installer interruption recovery on real installs",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W6",
+      "Name": "Authenticode code signing of Whinset scripts and the release ZIP (unsigned prerelease)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    }
+  ]
+}

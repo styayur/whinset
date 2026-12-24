@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/styayur/whinset/main/config/settings.schema.json",
+  "title": "Whinset settings.json (Genesis / SplitRoots configuration)",
+  "description": "Data-only settings document consumed by -SettingsPath and Read-WhinsetGenesisSettings. Runtime validators additionally enforce Windows path containment, non-C system drive rules, role nesting allowlists, protected path separation, volume binding consistency and catalog package key existence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["SchemaVersion", "Storage", "Selection"],
+  "properties": {
+    "SchemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "Storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["SchemaVersion", "Layout", "Roots"],
+      "properties": {
+        "SchemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "Layout": {
+          "type": "string",
+          "enum": ["SplitRoots", "LegacyDataRoot"]
+        },
+        "LegacyDataRoot": {
+          "type": "string",
+          "pattern": "^[A-Za-z]:\\\\[^\\u0000-\\u001F]+$"
+        },
+        "Roots": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Apps", "Runtime", "Tools", "Data", "Cache", "Temp", "Projects", "State", "Artifacts", "Cli"],
+          "properties": {
+            "Apps": { "$ref": "#/$defs/rootPath" },
+            "Runtime": { "$ref": "#/$defs/rootPath" },
+            "Tools": { "$ref": "#/$defs/rootPath" },
+            "Data": { "$ref": "#/$defs/rootPath" },
+            "Cache": { "$ref": "#/$defs/rootPath" },
+            "Temp": { "$ref": "#/$defs/rootPath" },
+            "Projects": { "$ref": "#/$defs/rootPath" },
+            "State": { "$ref": "#/$defs/rootPath" },
+            "Artifacts": { "$ref": "#/$defs/rootPath" },
+            "Cli": { "$ref": "#/$defs/rootPath" }
+          }
+        },
+        "Policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "SystemInstallExceptions": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+              }
+            },
+            "ProtectedPaths": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/rootPath" }
+            },
+            "UvLinkMode": {
+              "type": "string",
+              "enum": ["auto", "copy"]
+            }
+          }
+        },
+        "Bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["DriveLetter", "VolumeUniqueId"],
+            "properties": {
+              "DriveLetter": {
+                "type": "string",
+                "pattern": "^[A-Za-z]$"
+              },
+              "VolumeUniqueId": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "DiskUniqueId": { "type": "string" },
+              "PartitionGuid": { "type": "string" },
+              "PartitionOffset": { "type": "string" },
+              "FileSystem": { "type": "string" },
+              "BusType": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "Selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Packages", "PythonVersion", "ConfigureEnvironment", "SkipCondaInit"],
+      "properties": {
+        "Packages": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"
+          }
+        },
+        "PythonVersion": {
+          "type": "string",
+          "pattern": "^3\\.[0-9]+(?:\\.[0-9]+)?$"
+        },
+        "ConfigureEnvironment": {
+          "type": "boolean"
+        },
+        "SkipCondaInit": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ArtifactSources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["Path", "RequiredForDailyUse"],
+        "properties": {
+          "Path": {
+            "type": "string",
+            "pattern": "^(?!.*:.*:)[A-Za-z]:\\\\[^\\u0000-\\u001F\"<>|?*]+$"
+          },
+          "RequiredForDailyUse": {
+            "const": false
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "rootPath": {
+      "type": "string",
+      "pattern": "^(?!.*:.*:)[A-Za-z]:\\\\[^\\u0000-\\u001F]+$",
+      "description": "Explicit absolute local drive path on a non-system volume (C: and UNC paths are rejected at runtime)."
+    }
+  }
+}

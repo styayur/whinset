@@ -240,7 +240,9 @@ function Invoke-WhinsetElevation {
     $worker = New-WhinsetWorkerSnapshot -RunDirectory $Paths.RunDirectory
     if (-not (Test-Path -LiteralPath $worker)) { throw "Elevated worker not found: $worker" }
     $powerShell = Get-WhinsetPowerShellExecutable
-    $workerArguments = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$worker,'-PlanPath',$Paths.PlanPath,'-PlanHash',$Plan.PlanHash,'-Nonce',$nonce)
+    $snapshotRoot = Split-Path (Split-Path $worker -Parent) -Parent
+    $manifestSha256 = Get-WhinsetHashFile -Path (Join-Path $snapshotRoot 'engine-manifest.json')
+    $workerArguments = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$worker,'-PlanPath',$Paths.PlanPath,'-PlanHash',$Plan.PlanHash,'-Nonce',$nonce,'-ManifestSha256',$manifestSha256)
     $argumentString = (@($workerArguments | ForEach-Object { ConvertTo-NativeArgument -Argument ([string]$_) }) -join ' ')
     try {
         if ($env:WHINSET_PROGRESS -eq '1') {

@@ -41,7 +41,7 @@ function Get-WhinsetRunPaths {
 function Write-WhinsetRunEvent {
     param([Parameter(Mandatory)][string]$RunDirectory, [Parameter(Mandatory)][string]$Type, [hashtable]$Data = @{})
     $entry = [ordered]@{ Timestamp = Get-WhinsetTimestamp; Type = $Type }
-    foreach ($key in @($Data.Keys | Sort-Object)) { $entry[$key] = $Data[$key] }
+    foreach ($key in @($Data.Keys | Sort-Object)) { $entry[$key] = Protect-WhinsetLogField -Name ([string]$key) -Value $Data[$key] }
     Append-WhinsetJsonLine -Path (Join-Path $RunDirectory 'operations.jsonl') -Value $entry
 }
 
@@ -191,6 +191,9 @@ function Set-WhinsetOperationRecord {
     )
     $record = Get-WhinsetOperationRecord -State $State -OperationId $OperationId
     if ($null -eq $record) { throw "Unknown operation in state: $OperationId" }
+    $Detail = Protect-WhinsetLogText -Text $Detail
+    $Error = Protect-WhinsetLogText -Text $Error
+    $ErrorDetails = Protect-WhinsetLogValue -Value $ErrorDetails
     $record.Status = $Status
     $record.Detail = $Detail
     $record.Error = $Error

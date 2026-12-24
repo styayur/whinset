@@ -57,7 +57,7 @@ function Test-WhinsetGuiSettingsDocument {
         $packages = @((Get-WhinsetStorageValueSafe $selection 'Packages' @()))
         if ($packages.Count -eq 0) { $errors.Add('Selection.Packages is empty.') }
         foreach ($key in $packages) {
-            if ($null -eq $key -or -not ($key -is [string]) -or [string]::IsNullOrWhiteSpace($key) -or ($key -match '[\x00-\x1f]')) { $errors.Add("Invalid package selector: $key") }
+            if ($null -eq $key -or -not ($key -is [string]) -or [string]::IsNullOrWhiteSpace($key) -or ($key -match '[\x00-\x1f]') -or ($key -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$')) { $errors.Add("Invalid package selector: $key") }
         }
     }
     $storage = Get-WhinsetStorageValueSafe $Document 'Storage' $null
@@ -70,6 +70,14 @@ function Test-WhinsetGuiSettingsDocument {
             foreach ($role in $roots.PSObject.Properties) {
                 if ($null -eq $role.Value -or -not ($role.Value -is [string]) -or [string]::IsNullOrWhiteSpace([string]$role.Value)) { $errors.Add("Storage role is invalid: $($role.Name)") }
             }
+        }
+    }
+    $bindings = if ($null -ne $storage) { Get-WhinsetStorageValueSafe $storage 'Bindings' $null } else { $null }
+    if ($null -ne $bindings) {
+        foreach ($binding in @($bindings)) {
+            $letter = [string](Get-WhinsetStorageValueSafe $binding 'DriveLetter' '')
+            $volumeId = [string](Get-WhinsetStorageValueSafe $binding 'VolumeUniqueId' '')
+            if ($letter -notmatch '^[A-Za-z]$' -or [string]::IsNullOrWhiteSpace($volumeId)) { $errors.Add('Storage.Bindings entries require a DriveLetter and VolumeUniqueId.') }
         }
     }
     $artifactSources = Get-WhinsetStorageValueSafe $Document 'ArtifactSources' $null
@@ -123,6 +131,7 @@ function Import-WhinsetGuiSettings {
     if ($destinationDirectory -and -not (Test-Path -LiteralPath $destinationDirectory)) { New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null }
     $backup = $null
     if (Test-Path -LiteralPath $DestinationPath) {
+        if ((Get-Item -LiteralPath $DestinationPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The settings destination must not be a symbolic link or reparse point.' }
         $backup = $DestinationPath + '.pre-gui-import'
         Copy-Item -LiteralPath $DestinationPath -Destination $backup -Force
     }
@@ -172,6 +181,7 @@ function Convert-WhinsetGuiPlan {
         if (-not $actionValue) { $actionValue = [string](Get-WhinsetStorageValueSafe $op 'Action' '') }
         [pscustomobject][ordered]@{
             Key = [string]$keyValue
+            Kind = [string](Get-WhinsetStorageValueSafe $op 'Kind' '')
             Name = [string](Get-WhinsetStorageValueSafe $op 'Name' '')
             Status = $statusValue
             Version = $( $v = [string](Get-WhinsetStorageValueSafe $op 'Version' ''); if (-not $v) { $v = [string](Get-WhinsetStorageValueSafe $observation 'Version' '') }; $v )
@@ -256,4 +266,167 @@ function Get-WhinsetGuiDriveReport {
         }
     } catch { }
     return @($drives)
+}
+function Test-WhinsetGuiPackageFilter {
+    param([Parameter(Mandatory)]$Row, [AllowNull()][string]$Text = '', [AllowNull()][string]$Filter = 'All', [string[]]$DefaultKeys = @('Notepad3','SevenZip','Git','GitHubCLI','fnm','uv'))
+    $key = [string](Get-WhinsetStorageValueSafe $Row 'Key' '')
+    $name = [string](Get-WhinsetStorageValueSafe $Row 'Name' '')
+    $status = [string](Get-WhinsetStorageValueSafe $Row 'StatusText' '')
+    $filterName = if ([string]::IsNullOrWhiteSpace($Filter)) { 'All' } else { $Filter }
+    $filterOk = $true
+    switch ($filterName) {
+        'Default' { $filterOk = ($key -cin $DefaultKeys) }
+        'Installed' { $filterOk = ($status -in @('Installed','AlreadyInstalled','Verified','Reused')) }
+        'NotInstalled' { $filterOk = ($status -notin @('Installed','AlreadyInstalled','Verified','Reused')) }
+        default { $filterOk = $true }
+    }
+    if (-not $filterOk) { return $false }
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $true }
+    return (($name.IndexOf($Text, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($key.IndexOf($Text, [StringComparison]::OrdinalIgnoreCase) -ge 0))
+}
+
+function Get-WhinsetGuiEventProgress {
+    param([AllowEmptyCollection()][object[]]$Events = @())
+    $stateByOp = @{}
+    $banner = ''
+    foreach ($ev in $Events) {
+        $name = [string](Get-WhinsetStorageValueSafe $ev 'Event' '')
+        $opId = [string](Get-WhinsetStorageValueSafe $ev 'OperationId' '')
+        if (-not $opId) { $opId = [string](Get-WhinsetStorageValueSafe $ev 'PackageKey' '') }
+        switch ($name) {
+            'package.started' { if ($opId) { $stateByOp[$opId] = 'started' } }
+            'package.completed' { if ($opId) { $stateByOp[$opId] = 'completed' } }
+            'package.failed' { if ($opId) { $stateByOp[$opId] = 'failed' } }
+            'elevation.required' { $banner = '需要管理员权限或正在执行提权阶段：如弹出 UAC，请核对同账户后再允许。' }
+            'elevation.denied' { $banner = 'UAC 提权被拒绝：已停止提权阶段（退出码 4），已完成的用户阶段结果保留。' }
+            'restart.required' { $banner = '需要重启系统：安装器请求重启。请重启后运行 whinset recover -Retry 继续。' }
+            'cancellation.requested' { $banner = '已请求协作式取消：当前安装器完成当前步骤后停止调度后续操作（不强杀安装器）。' }
+            default { }
+        }
+    }
+    $completed = @($stateByOp.Values | Where-Object { $_ -eq 'completed' }).Count
+    $failed = @($stateByOp.Values | Where-Object { $_ -eq 'failed' }).Count
+    return [pscustomobject][ordered]@{
+        StartedCount = $stateByOp.Count
+        CompletedCount = [int]$completed
+        FailedCount = [int]$failed
+        FinishedCount = [int]($completed + $failed)
+        BannerText = $banner
+        Indeterminate = $true
+    }
+}
+
+function Get-WhinsetGuiContractSummary {
+    param([AllowNull()][object[]]$Items = @(), [int]$ExitCode = 0, [string]$Status = '', [string]$RunId = '', [string]$PlanHash = '', [string]$FailureReason = '', [string]$LogPath = '')
+    $states = @('Pending','Running','Verified','Reused','InstalledUnverified','InstallFailed','Skipped','Blocked','AwaitingRestart','Cancelled')
+    $counts = [ordered]@{}
+    foreach ($s in $states) { $counts[$s] = 0 }
+    foreach ($item in @($Items)) {
+        $st = [string](Get-WhinsetStorageValueSafe $item 'State' '')
+        if ($counts.Contains($st)) { $counts[$st] = [int]$counts[$st] + 1 }
+    }
+    $parts = @()
+    foreach ($s in $states) { if ([int]$counts[$s] -gt 0) { $parts += "$s $([int]$counts[$s])" } }
+    $summaryText = if ($parts.Count) { ($parts -join '  ') } else { '尚无契约条目 No contract items yet' }
+    $ok = ($ExitCode -eq 0)
+    $banner = switch ($ExitCode) {
+        0 { "运行完成 Run completed (exit 0, $Status)" }
+        3010 { "需要重启 Reboot required (exit 3010)：重启后请运行 whinset recover -Retry。" }
+        3 { "已取消 Canceled (exit 3)：协作式取消已生效。" }
+        4 { "提权被拒绝 Elevation denied (exit 4)：用户阶段已完成项保留。" }
+        default { "运行结束但未全部成功 Run finished with issues (exit $ExitCode, $Status)" }
+    }
+    return [pscustomobject][ordered]@{
+        Ok = $ok
+        ExitCode = $ExitCode
+        Status = $Status
+        RunId = $RunId
+        PlanHash = $PlanHash
+        RestartRequired = ($ExitCode -eq 3010)
+        Cancelled = ($ExitCode -eq 3)
+        ElevationDenied = ($ExitCode -eq 4)
+        FailureReason = $FailureReason
+        LogPath = $LogPath
+        Counts = [pscustomobject]$counts
+        SummaryText = $summaryText
+        BannerText = $banner
+        Items = @($Items)
+    }
+}
+
+function Get-WhinsetGuiPresetDocument {
+    param([AllowNull()]$BaseSettings = $null, [Parameter(Mandatory)][string[]]$PackageKeys)
+    if ($PackageKeys.Count -eq 0) { throw 'Select at least one package for a preset.' }
+    $clean = @()
+    $seen = @{}
+    foreach ($k in $PackageKeys) {
+        if ($k -isnot [string] -or $k -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]*$') { throw "Invalid preset package key: $k" }
+        $lower = $k.ToLowerInvariant()
+        if ($seen.ContainsKey($lower)) { throw "Duplicate preset package key: $k" }
+        $seen[$lower] = $true
+        $clean += $k
+    }
+    $baseSelection = if ($null -ne $BaseSettings) { Get-WhinsetStorageValueSafe $BaseSettings 'Selection' $null } else { $null }
+    $storage = if ($null -ne $BaseSettings) { Get-WhinsetStorageValueSafe $BaseSettings 'Storage' $null } else { $null }
+    if ($null -eq $storage) {
+        $storage = [pscustomobject][ordered]@{
+            SchemaVersion = 1
+            Layout = 'SplitRoots'
+            Roots = [pscustomobject][ordered]@{
+                Apps='D:\apps'; Runtime='D:\apps\runtimes'; Tools='D:\apps\tools'; Data='D:\data'; Cache='D:\cache'
+                Temp='D:\temp\whinset'; Projects='D:\work'; State='D:\data\whinset'; Artifacts='D:\cache\whinset\artifacts'; Cli='D:\apps\whinset'
+            }
+            Policy = [pscustomobject][ordered]@{ SystemInstallExceptions=@(); ProtectedPaths=@('D:\user','D:\driver'); UvLinkMode='auto' }
+            Bindings = @()
+        }
+    }
+    $sources = if ($null -ne $BaseSettings) { Get-WhinsetStorageValueSafe $BaseSettings 'ArtifactSources' @() } else { @() }
+    if ($null -eq $sources) { $sources = @() }
+    $pythonVersion = [string](Get-WhinsetStorageValueSafe $baseSelection 'PythonVersion' '3.15')
+    if (-not $pythonVersion) { $pythonVersion = '3.15' }
+    $selection = [pscustomobject][ordered]@{
+        Packages = [string[]]$clean
+        PythonVersion = $pythonVersion
+        ConfigureEnvironment = [bool](Get-WhinsetStorageValueSafe $baseSelection 'ConfigureEnvironment' $true)
+        SkipCondaInit = [bool](Get-WhinsetStorageValueSafe $baseSelection 'SkipCondaInit' $true)
+    }
+    return [pscustomobject][ordered]@{
+        SchemaVersion = 1
+        Storage = $storage
+        Selection = $selection
+        ArtifactSources = @($sources)
+    }
+}
+
+function Export-WhinsetGuiPreset {
+    param([Parameter(Mandatory)]$Document, [Parameter(Mandatory)][string]$DestinationPath)
+    $full = [IO.Path]::GetFullPath($DestinationPath)
+    if ([IO.Path]::GetExtension($full) -ine '.json') { throw 'Preset files must use a .json extension.' }
+    $check = Test-WhinsetGuiSettingsDocument -Document $Document
+    if (-not $check.Ok) { throw ('Preset validation failed: ' + ($check.Errors -join '; ')) }
+    $parent = Split-Path $full -Parent
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+    [IO.File]::WriteAllText($full, ($Document | ConvertTo-Json -Depth 20) + "`n", (New-Object Text.UTF8Encoding($false)))
+    return $full
+}
+
+function ConvertTo-WhinsetGuiResultExportText {
+    param([Parameter(Mandatory)]$Summary)
+    $doc = [ordered]@{
+        SchemaVersion = 1
+        Ok = [bool]$Summary.Ok
+        ExitCode = [int]$Summary.ExitCode
+        Status = [string]$Summary.Status
+        RunId = [string]$Summary.RunId
+        PlanHash = [string]$Summary.PlanHash
+        LogPath = [string]$Summary.LogPath
+        RestartRequired = [bool]$Summary.RestartRequired
+        Cancelled = [bool]$Summary.Cancelled
+        ElevationDenied = [bool]$Summary.ElevationDenied
+        FailureReason = [string]$Summary.FailureReason
+        SummaryText = [string]$Summary.SummaryText
+        Counts = $Summary.Counts
+        Items = @($Summary.Items)
+    }
+    return (($doc | ConvertTo-Json -Depth 10) + "`n")
 }

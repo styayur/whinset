@@ -1,4 +1,4 @@
-# Whinset 执行与权限（含 3.0.0-alpha.1 预发布 GUI）
+# Whinset 执行与权限（含 3.0.0-beta.1 预发布 GUI）
 
 本页说明实现结构。风险披露和信任边界统一见 [README](../README.md#风险与适用边界)；安全报告入口见 [SECURITY.md](../SECURITY.md)。
 
@@ -9,9 +9,38 @@
 工作进程校验请求、计划、账户和本次操作标识，从当前目录清单重建允许的操作；提权请求使用 nonce（一次性随机标识）避免重复消费。计划不提供任意 PowerShell 脚本文本作为执行内容。
 
 
-## 图形界面边界（3.0.0-alpha.1 预发布）
+## 图形界面边界（3.0.0-beta.1 预发布）
 
-GUI（`ui/Whinset.Gui.ps1`）以当前普通账户运行，自身不申请常驻管理员权限；需要提权的步骤仍由 `whinset.ps1` 既有的同账户一次 UAC 与 nonce 工作进程模型处理。GUI 只从 `config/packages.json` 目录提供勾选项，配置导入在写入前校验 JSON Schema 且只做字节复制（字符串字段中的命令文本绝不执行），导入覆盖前备份原配置。子进程参数中开关与包键与路径分别安全转义，标准输出按 UTF-8 读取，避免代码页误解码破坏 JSON 或路径判断。取消运行沿用协作式标记，不强制结束安装器进程。
+GUI（`ui/Whinset.Gui.ps1`）以当前普通账户运行，自身不申请常驻管理员权限；需要提权的步骤仍由 `whinset.ps1` 既有的同账户一次 UAC 与 nonce 工作进程模型处理。GUI 只从 `config/packages.json` 目录提供勾选项（Key 经正则白名单校验），配置导入在写入前做字段校验且只做字节复制（字符串字段中的命令文本绝不执行），导入覆盖前备份原配置；预设导出只写纯数据 JSON，GUI 从不自动执行预设。子进程参数中开关与包键与路径分别安全转义（`-Package` 为单个逗号分隔参数），标准输出按 UTF-8 读取。取消运行沿用协作式标记，不强制结束安装器进程；GUI 的恢复检查严格只读（`recover -Json`，从不传 `-Retry`），`Export result` 在无契约结果时拒绝生成文件。
+
+## 提权 Worker 与执行快照完整性（3.0.0-beta.1）
+
+- 提权请求 nonce 必须为 32 位小写十六进制（`^[a-f0-9]{32}$`），创建时间与 UTC 当前时间差必须满足 `-30 < age <= 600` 秒，并核对 `PlanHash`、`RunId`、原始用户 SID 与当前机器身份。校验全部通过后才以原子方式（`CreateNew`）创建消费标记 `elevation-consumed-<nonce>` 并执行；重放同一请求会被拒绝。请求文件本身若已被同账户本地进程篡改，不构成本模型之外的跨用户边界。
+- 父进程在 `07-Apply.ps1` 中冻结 `src`、`config`、`scripts` 引擎快照并生成 `engine-manifest.json`，将其 SHA-256 作为 `-ManifestSha256` 传给 `src/Whinset.ElevatedWorker.ps1`。
+- Worker 在 `Import-Module Whinset.psd1` **之前**调用 `Assert-WhinsetWorkerSnapshotIntegrity`：核对清单文件哈希、64 位小写 SHA-256 格式、逐文件哈希、无路径遍历/盘符/重解析点/重复条目（不区分大小写去重），以及 `src`/`config`/`scripts` 内无未列入清单的多余文件。任何一项不符即中止提权执行。
+
+## 日志与事件脱敏（3.0.0-beta.1）
+
+以下路径在写入前调用 `Protect-WhinsetLogText`（文本正则）或 `Protect-WhinsetLogField`/`Protect-WhinsetLogValue`（按键名与嵌套结构）：
+
+- JSONL 事件汇 `events.jsonl` 的 `Message`、`FailureReason` 及 `Data` 展平字段；`state`/`operations.jsonl` 事件与运行记录 `Detail`/`Error`/`ErrorDetails`。
+- 会话错误条目 `Session-Log.ps1` 的消息、栈、位置、参数与输出字段，`result.json` 摘要文本，以及关闭转录后追加的 `--- Error details ---` 区块。
+
+脱敏规则：
+
+- 文本模式：Authorization 头、`Bearer` 令牌、JSON 键值中的凭据键、`token|password|passwd|secret|api_key|access_token|refresh_token|client_secret`（支持连字符/下划线形式）键值、GitHub `github_pat_`/`gh[opsur]_` 令牌、`sk-` 密钥、`AKIA` 后接 16 位字符的 AWS 风格标识，以及 JWT 形态字符串。命中的凭据值统一替换为字面量 `[REDACTED]`（保留键名或 `Authorization:` / `Bearer` 前缀以便定位）。
+- 结构化键名：`token`、`password`、`passwd`、`secret`、`api_key`/`apikey`/`api-key`、`access_token`、`refresh_token`、`client_secret`、`authorization`（大小写不敏感）对应的整个值替换为 `[REDACTED]`，并递归处理嵌套字典与对象（默认最大深度 8）。
+
+**诚实披露的边界**：
+
+1. 脱敏针对显式写入日志/事件/结果文件的字段与追加的错误区块；PowerShell `Start-Transcript` 直接捕获的原始控制台主机输出（例如第三方安装器把令牌直接打印到控制台且未经过错误对象路径）**不会**被上述正则钩子拦截。
+2. 同一登录用户下的恶意本地进程原则上能读取该用户可读的临时文件或删除消费标记文件；nonce 防重放与快照校验用于防止跨进程意外重放和快照篡改，不声称防御已完全控制同账户会话的攻击者。
+3. 脱敏是缓解措施而非分享日志前免除人工审阅的理由；公开分享 `session.log` 前仍应人工检查个人路径与软件账户信息。
+
+## 路径与事件汇防护补充（3.0.0-beta.1）
+
+- `Resolve-WhinsetDataRoot` 在规范化之前即拒绝带前导/尾随空白的整个路径字符串，防止 `D:\apps\evil ` 之类组件在规范化后绕过检查；继续拒绝 C 盘、UNC、盘根、`..`、ADS 冒号、Windows 保留名与尾随 `.`。
+- `-EventsPath` 叶子名区分大小写必须精确为 `events.jsonl`，已存在的目标文件不得是符号链接/重解析点；事件写入失败只记 Verbose，不影响运行安全门禁。
 
 ## 文件与目录
 

@@ -2,6 +2,8 @@
 
 本页是 GUI、自动化脚本与外部 Agent 的正式接口说明。CLI 与 GUI 消费同一契约；命令行用法见 [cli.md](cli.md)，运行记录见 [operations.md](operations.md)。
 
+> 3.0.0-beta.1 补充：契约版本仍为 1。为防凭据泄漏，事件与结果中的 `Message`、`FailureReason` 及 `Data` 展平字段中的敏感键值会经脱敏（替换为 `[REDACTED]`）。`-EventsPath` 文件名必须精确为 `events.jsonl`（区分大小写）且目标不能是重解析点。完整的 Agent 解析、预设和重定向示例见 [Agent 与自动化集成指南](agent-automation.md)。
+
 ## 契约版本
 
 - 接口契约版本：`ContractVersion = 1`

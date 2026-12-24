@@ -20,6 +20,20 @@ CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；�
 
 `-Package`、`-Profile`、`-Group` 可替换保存的选择。`-Package` 使用软件键或精确包 ID；经 CMD 传多项时使用一个逗号分隔字符串。`-ConfigureEnvironment:$false` 等显式 false 值会保留。默认六项仍为 Notepad3、SevenZip、Git、GitHubCLI、fnm、uv。
 
+## 帮助主题、JSON Schema 与自动化（3.0.0-beta.1 补充）
+
+`whinset.ps1 help` 或 `whinset.ps1 help <主题>` 支持的主题完整列表：
+
+`plan`、`apply`、`status`、`doctor`、`resolve`、`recover`、`install-cli`、`version`、`foundation`、`update`、`genesis`、`migration`、`security`、`cancel`、`contract`、`events`、`exit-codes`、`automation`。
+
+任意命令也支持 `-Help`（别名 `-?`）。传入未知帮助主题（例如 `help nonexistent-topic`）会作为无效输入退出并返回退出码 **2**。
+
+机器可读入口：`version -Json`（版本与运行时信息）、`contract -Json`（`ContractVersion`、`EventProtocolVersion`、`Commands`、`EventNames`、`ItemStates`、`ExitCodes`、`EventSinkName`）。注意 `version -Json` 的版本字段名是 `Version`，而契约元数据中的版本字段名是 `WhinsetVersion`。
+
+- 设置文件 JSON Schema：`config/settings.schema.json`（详见 [配置说明](configuration.md#机器可读-schema-与预设300-beta1)）。
+- 面向脚本与外部 Agent 的完整 JSON/JSONL 字段、退出码、预设用法与 UTF-8 重定向示例见 [Agent 与自动化集成指南](agent-automation.md)。
+- 跨版本计划边界：alpha.1 保存的可信计划因版本门不可在 beta.1 重放，请重新 `plan`。
+
 ## 行为与接口
 
 | 接口 | 用途 |

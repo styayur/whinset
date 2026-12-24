@@ -1,5 +1,8 @@
 ﻿#requires -Version 5.1
 # A module-independent session log: configuration/import failures must be visible.
+if (-not (Get-Command Protect-WhinsetLogText -ErrorAction SilentlyContinue)) {
+    . (Join-Path $PSScriptRoot '..\src\Whinset\01-Utilities.ps1')
+}
 function Test-WhinsetSessionLogPath {
     param([Parameter(Mandatory)][string]$Path)
     try {
@@ -35,7 +38,7 @@ function Save-WhinsetSessionSummary {
         Error=$(if ($Context.PSObject.Properties['Error']) { $Context.Error } else { '' })
         ErrorDetails=$(if ($Context.PSObject.Properties['ErrorDetails']) { $Context.ErrorDetails } else { $null })
     }
-    [IO.File]::WriteAllText($Context.SummaryPath,($report | ConvertTo-Json -Depth 10),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($Context.SummaryPath,(Protect-WhinsetLogText -Text ($report | ConvertTo-Json -Depth 10)),(New-Object Text.UTF8Encoding($false)))
 }
 
 function Set-WhinsetSessionResult {
@@ -119,7 +122,8 @@ function Write-WhinsetSessionError {
     }
     if ($ErrorRecord -is [Management.Automation.ErrorRecord]) {
         $entry.Message=$ErrorRecord.Exception.Message; $entry.Stack=[string]$ErrorRecord.ScriptStackTrace
-        $entry.Position=[string]$ErrorRecord.InvocationInfo.PositionMessage; $entry.Category=[string]$ErrorRecord.FullyQualifiedErrorId
+        if ($null -ne $ErrorRecord.InvocationInfo) { $entry.Position=[string]$ErrorRecord.InvocationInfo.PositionMessage }
+        $entry.Category=[string]$ErrorRecord.FullyQualifiedErrorId
         $entry.ExceptionType=$ErrorRecord.Exception.GetType().FullName
     } elseif ($ErrorRecord -is [Exception]) {
         $entry.Message=$ErrorRecord.Message; $entry.Stack=$ErrorRecord.StackTrace; $entry.ExceptionType=$ErrorRecord.GetType().FullName
@@ -133,6 +137,7 @@ function Write-WhinsetSessionError {
             if ($present -and ($field -ne 'Time' -or $value)) { $entry[$field]=$value }
         }
     }
+    foreach ($fieldName in @($entry.Keys)) { if ($entry[$fieldName] -is [string]) { $entry[$fieldName] = Protect-WhinsetLogText -Text $entry[$fieldName] } }
     $Context.Errors.Add([pscustomobject]$entry)
     if ($Context.LogPath -and -not $Context.TranscriptStarted) {
         try { [IO.File]::AppendAllText($Context.LogPath,("ERROR: $($entry.Message)`n$($entry.Position)`n$($entry.Stack)`n"),(New-Object Text.UTF8Encoding($false))) } catch { }
@@ -169,7 +174,8 @@ function Stop-WhinsetSessionLog {
                     if ($errorEntry.PSObject.Properties[$field] -and $errorEntry.$field) { $lines+=($field + ': ' + $errorEntry.$field) }
                 }
             }
-            [IO.File]::AppendAllText($Context.LogPath,(($lines -join [Environment]::NewLine)+[Environment]::NewLine),(New-Object Text.UTF8Encoding($false)))
+            $cleanLogText = Protect-WhinsetLogText -Text (($lines -join [Environment]::NewLine)+[Environment]::NewLine)
+            [IO.File]::AppendAllText($Context.LogPath, $cleanLogText, (New-Object Text.UTF8Encoding($false)))
         } catch { [Console]::Error.WriteLine('Whinset: 错误详情无法写入日志：' + $_.Exception.Message) }
     }
     try { Save-WhinsetSessionSummary -Context $Context } catch { [Console]::Error.WriteLine('Whinset: 结果记录无法写入：' + $_.Exception.Message) }

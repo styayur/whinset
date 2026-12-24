@@ -1,4 +1,4 @@
-﻿$script:WhinsetVersion = '3.0.0-alpha.1'
+﻿$script:WhinsetVersion = '3.0.0-beta.1'
 $script:WhinsetSchemaVersion = 3
 $script:WhinsetStateSchemaVersion = 1
 $script:WhinsetAllowedCommands = @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration','cancel','contract')
