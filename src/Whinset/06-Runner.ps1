@@ -150,7 +150,7 @@ function Invoke-WhinsetOfficialDownload {
             $request.Timeout = 60000
             $request.ReadWriteTimeout = 120000
             $request.KeepAlive = $false
-            $request.UserAgent = 'Whinset/3.0.0-alpha.1'
+            $request.UserAgent = 'Whinset/3.0.0-beta.1'
             $request.AutomaticDecompression = [Net.DecompressionMethods]::None
             $defaultProxy = [Net.WebRequest]::DefaultWebProxy
             if ($null -ne $defaultProxy) { $request.Proxy = $defaultProxy }
@@ -375,7 +375,7 @@ function Test-WhinsetSysinternalsDirectory {
     }
     foreach ($executable in $binaries) {
         $signature=Get-AuthenticodeSignature -LiteralPath $executable.FullName
-        if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notmatch '(?i)(?:CN|O)=Microsoft Corporation') { return $false }
+        if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or -not (Test-WhinsetMicrosoftSignerSubject -Subject $signature.SignerCertificate.Subject)) { return $false }
     }
     return $true
 }
@@ -526,6 +526,7 @@ function Invoke-WhinsetPackageOperation {
             $lastErrorDetails=ConvertTo-WhinsetErrorDetails -ErrorRecord $_ -Phase Installation
             Write-WhinsetRunEvent -RunDirectory $Paths.RunDirectory -Type 'install.exception' -Data @{ OperationId=$Operation.Id; Attempt=$attempt; Error=$lastError; ErrorDetails=$lastErrorDetails }
             if ($sourceRefreshAttempted) { break }
+            if ($attempt -lt $maxAttempts) { Start-Sleep -Seconds ([Math]::Min(10, $attempt * 3)) }
             continue
         }
         $combined = "$($result.Output)`n$($result.Error)".Trim()
@@ -858,7 +859,41 @@ function Invoke-WhinsetGoOperation {
     $set = Invoke-WhinsetExternalCommand -FilePath $go.Source -ArgumentList @('env','-w',"GOPATH=$target") -TimeoutSeconds 60
     if (-not $set.Success) { return (New-WhinsetOperationResult -Status 'Failed' -Error "go env -w failed: $($set.Error) $($set.Output)" -ExitCode $set.ExitCode) }
     $version = Invoke-WhinsetExternalCommand -FilePath $go.Source -ArgumentList @('version') -TimeoutSeconds 30
-    return (New-WhinsetOperationResult -Status 'Succeeded' -Detail $version.Output -RecoveryData @{ PriorGopath=$prior.Output; NewGopath=$target })
+    if (-not $version.Success) { return (New-WhinsetOperationResult -Status 'Failed' -Error "go version verification failed: $($version.Error) $($version.Output)" -ExitCode $version.ExitCode -Phase Verification -InstallationStatus Installed -VerificationStatus Failed -RecoveryData @{ PriorGopath=$prior.Output; NewGopath=$target }) }
+    return (New-WhinsetOperationResult -Status 'Succeeded' -Detail $version.Output -Phase Complete -InstallationStatus Installed -VerificationStatus Passed -RecoveryData @{ PriorGopath=$prior.Output; NewGopath=$target })
+}
+
+function Test-WhinsetMicrosoftSignerSubject {
+    param([AllowNull()][string]$Subject)
+    if ([string]::IsNullOrWhiteSpace($Subject)) { return $false }
+    return [bool]($Subject -match '(?i)(?:^|,\s*)(?:CN|O)=Microsoft Corporation(?:,|$)')
+}
+
+function Send-WhinsetEnvironmentChangeBroadcast {
+    if ($env:OS -ne 'Windows_NT') { return }
+    try {
+        if (-not ('WhinsetNative.EnvironmentBroadcast' -as [type])) {
+            Add-Type -Namespace WhinsetNative -Name EnvironmentBroadcast -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = false)]
+public static extern System.IntPtr SendMessageTimeout(System.IntPtr hWnd, uint Msg, System.UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out System.UIntPtr lpdwResult);
+'@ -ErrorAction Stop
+        }
+        $result = [System.UIntPtr]::Zero
+        # HWND_BROADCAST=0xffff, WM_SETTINGCHANGE=0x001A, SMTO_ABORTIFHUNG=0x0002
+        [void][WhinsetNative.EnvironmentBroadcast]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'Environment', 2, 2000, [ref]$result)
+    } catch { }
+}
+
+function Merge-WhinsetJavaBinPathEntries {
+    param([AllowNull()][string]$ExistingPath, [AllowEmptyCollection()][string[]]$OldHomes = @(), [Parameter(Mandatory)][string]$NewBin)
+    $entries = @($ExistingPath -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim().TrimEnd('\') })
+    foreach ($oldHome in @($OldHomes | Where-Object { $_ })) {
+        $oldBin = (Join-Path $oldHome 'bin').TrimEnd('\')
+        $entries = @($entries | Where-Object { $_ -ine $oldBin })
+    }
+    $binNormalized = $NewBin.Trim().TrimEnd('\')
+    if (-not ($entries | Where-Object { $_ -ieq $binNormalized })) { $entries += $binNormalized }
+    return ,@($entries)
 }
 
 function Add-WhinsetUserPathEntry {
@@ -871,6 +906,7 @@ function Add-WhinsetUserPathEntry {
         [Environment]::SetEnvironmentVariable('Path',($entries -join ';'),'User')
     } elseif (-not ($entries | Where-Object { $_ -ieq $normalized })) { $entries += $normalized; [Environment]::SetEnvironmentVariable('Path',($entries -join ';'),'User') }
     Update-WhinsetSessionPath
+    Send-WhinsetEnvironmentChangeBroadcast
     return $prior
 }
 
@@ -933,22 +969,14 @@ function Invoke-WhinsetJavaHomeOperation {
     $priorMachinePath = [Environment]::GetEnvironmentVariable('Path','Machine')
     $priorUserPath = [Environment]::GetEnvironmentVariable('Path','User')
     $bin = (Join-Path $jdk 'bin').TrimEnd('\')
-    $machineEntries = @($priorMachinePath -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim().TrimEnd('\') })
-    foreach ($oldHome in @($priorMachineJava,$priorUserJava) | Where-Object { $_ }) {
-        $oldBin=(Join-Path $oldHome 'bin').TrimEnd('\')
-        $machineEntries=@($machineEntries | Where-Object { $_ -ine $oldBin })
-    }
-    if (-not ($machineEntries | Where-Object { $_ -ieq $bin })) { $machineEntries += $bin }
-    $userEntries = @($priorUserPath -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim().TrimEnd('\') })
-    foreach ($oldHome in @($priorMachineJava,$priorUserJava) | Where-Object { $_ }) {
-        $oldBin=(Join-Path $oldHome 'bin').TrimEnd('\')
-        $userEntries=@($userEntries | Where-Object { $_ -ine $oldBin })
-    }
+    $machineEntries = @(Merge-WhinsetJavaBinPathEntries -ExistingPath $priorMachinePath -OldHomes @($priorMachineJava,$priorUserJava) -NewBin $bin)
+    $userEntries = @(Merge-WhinsetJavaBinPathEntries -ExistingPath $priorUserPath -OldHomes @($priorMachineJava,$priorUserJava) -NewBin $bin)
     [Environment]::SetEnvironmentVariable('JAVA_HOME',$jdk,'Machine')
     [Environment]::SetEnvironmentVariable('JAVA_HOME',$jdk,'User')
     [Environment]::SetEnvironmentVariable('Path',($machineEntries -join ';'),'Machine')
     [Environment]::SetEnvironmentVariable('Path',($userEntries -join ';'),'User')
     Update-WhinsetSessionPath
+    Send-WhinsetEnvironmentChangeBroadcast
     $env:JAVA_HOME = $jdk
     $verify = Invoke-WhinsetExternalCommand -FilePath (Join-Path $jdk 'bin\java.exe') -ArgumentList @('-version') -TimeoutSeconds 30
     if (-not $verify.Success) { return (New-WhinsetOperationResult -Status 'Failed' -Error "java -version failed: $($verify.Error)") }

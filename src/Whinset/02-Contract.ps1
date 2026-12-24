@@ -22,6 +22,7 @@ function Set-WhinsetEventSink {
     $full = [IO.Path]::GetFullPath($Path)
     if ((Split-Path $full -Leaf) -cne 'events.jsonl') { throw 'The event sink must be named events.jsonl.' }
     $parent = Split-Path $full -Parent
+    if (Test-Path -LiteralPath $full) { if ((Get-Item -LiteralPath $full -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The event file must not be a symbolic link or reparse point.' } }
     if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
     $script:WhinsetEventSink = @{ Path = $full }
 }
@@ -46,11 +47,11 @@ function Write-WhinsetEvent {
         Timestamp = Get-WhinsetTimestamp
         Phase = $Phase
         Severity = $Severity
-        Message = $Message
+        Message = (Protect-WhinsetLogText -Text $Message)
         Progress = $Progress
     }
     foreach ($key in @($Data.Keys | Sort-Object)) {
-        $value = $Data[$key]
+        $value = Protect-WhinsetLogField -Name ([string]$key) -Value $Data[$key]
         if ($null -ne $value -and -not ($value -is [string] -or $value -is [bool] -or $value -is [int32] -or $value -is [int64] -or $value -is [double] -or $value -is [System.Collections.IDictionary] -or $value -is [System.Management.Automation.PSCustomObject] -or $value -is [System.Collections.IEnumerable])) {
             $value = [string]$value
         }
@@ -135,7 +136,7 @@ function Get-WhinsetContractItem {
         VerificationStatus = $verificationStatus
         Phase = $phase
         Location = $Location
-        FailureReason = $failureReason
+        FailureReason = (Protect-WhinsetLogText -Text $failureReason)
         RestartRequired = [bool](Get-WhinsetStorageValue $Item 'RebootRequired' $false)
     }
 }
@@ -174,7 +175,7 @@ function Get-WhinsetContractResult {
         Cancelled = $runCanceled
         ElevationDenied = ($exitCode -eq [int]$script:WhinsetExitCodes.ElevationDenied)
         EnvironmentBlocked = $environmentBlocked
-        FailureReason = $errorText
+        FailureReason = (Protect-WhinsetLogText -Text $errorText)
         RunId = ''
         PlanHash = ''
         LogPath = ''

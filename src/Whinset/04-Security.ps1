@@ -59,6 +59,41 @@ function Initialize-WhinsetPrivateRunDirectory {
     if (-not (Get-Item -LiteralPath $Path -Force -ErrorAction Stop).PSIsContainer) { throw "A file occupies the directory path: $Path" }
 }
 
+function Assert-WhinsetWorkerSnapshotIntegrity {
+    param([Parameter(Mandatory)][string]$SnapshotRoot, [Parameter(Mandatory)][string]$ExpectedManifestSha256)
+    if ($ExpectedManifestSha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Elevated engine manifest hash parameter must be 64 lowercase hex characters.' }
+    $rootPath = [IO.Path]::GetFullPath($SnapshotRoot).TrimEnd('\')
+    $manifestPath = Join-Path $rootPath 'engine-manifest.json'
+    if (-not (Test-Path -LiteralPath $manifestPath)) { throw 'Elevated engine manifest is missing.' }
+    $manifestItem = Get-Item -LiteralPath $manifestPath -Force
+    if (($manifestItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Elevated engine manifest must not be a link.' }
+    if ((Get-WhinsetHashFile -Path $manifestPath) -cne $ExpectedManifestSha256) { throw 'Elevated engine manifest hash mismatch.' }
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([int]$manifest.SchemaVersion -ne 1 -or @($manifest.Files).Count -eq 0) { throw 'Elevated engine manifest format is invalid.' }
+    $expectedRel = @{}
+    foreach ($entry in @($manifest.Files)) {
+        $rel = [string]$entry.Path
+        $hash = [string]$entry.Sha256
+        if ([string]::IsNullOrWhiteSpace($rel) -or $rel -match '^[A-Za-z]:' -or $rel.StartsWith('\') -or $rel -match '(^|[\\/])\.\.?([\\/]|$)' -or $hash -cnotmatch '^[a-f0-9]{64}$') { throw "Invalid elevated engine manifest entry: $rel" }
+        if ($expectedRel.ContainsKey($rel.ToLowerInvariant())) { throw "Duplicate elevated engine manifest entry: $rel" }
+        $expectedRel[$rel.ToLowerInvariant()] = $rel
+        $filePath = Join-Path $rootPath $rel
+        if (-not (Test-Path -LiteralPath $filePath -PathType Leaf)) { throw "Elevated engine file is missing: $rel" }
+        if (((Get-Item -LiteralPath $filePath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Elevated engine file is a link: $rel" }
+        if ((Get-WhinsetHashFile -Path $filePath) -cne $hash) { throw "Elevated engine file hash mismatch: $rel" }
+    }
+    foreach ($dir in @('src','config','scripts')) {
+        $dirPath = Join-Path $rootPath $dir
+        if (-not (Test-Path -LiteralPath $dirPath)) { continue }
+        foreach ($file in @(Get-ChildItem -LiteralPath $dirPath -File -Recurse -Force)) {
+            if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked file in elevated engine snapshot: $($file.FullName)" }
+            $rel = $file.FullName.Substring($rootPath.Length + 1)
+            if (-not $expectedRel.ContainsKey($rel.ToLowerInvariant())) { throw "Unmanifested file in elevated engine snapshot: $rel" }
+        }
+    }
+    return $true
+}
+
 function New-WhinsetWorkerSnapshot {
     param([Parameter(Mandatory)][string]$RunDirectory)
     $source = Get-WhinsetRepositoryRoot

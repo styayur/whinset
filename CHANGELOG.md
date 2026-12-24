@@ -8,6 +8,25 @@
 - 验证 Sysinternals Range 续传在断网、ETag 变化、服务器忽略 Range、ZIP 损坏和签名失败分支下的行为。
 - 在干净 Windows 11 与已有软件混合环境验证安装器、原生安装位置与同用户 UAC。
 
+## [3.0.0-beta.1] - 2026-12-25（Prerelease）
+
+### 新增
+
+- **四阶段图形界面（Orchestration）**：原生 WPF GUI 主流程重组为 **选择 Select → 审阅 Review → 执行 Execute → 结果 Result**，保留 Overview、Storage（只读）、Settings 辅助页；新增 All/Default/Installed/NotInstalled 筛选（筛选与搜索不丢勾选）、无匹配空状态、纯数据 `Export preset`（绝不自动执行）、结果页只读 `recover -Json` 检查与无契约结果时拒绝导出。`Run-GuiTests.ps1` 扩充至 26 项。
+- **可复现预设与 JSON Schema**：新增 `config/settings.schema.json`（Draft 2020-12，`additionalProperties: false`）约束 `SchemaVersion`/`Storage`/`Selection`/可选 `ArtifactSources`；文档明确 Schema 结构校验与运行时路径/卷身份校验的关系。
+- **Agent 自动化支持**：补齐 `help` 18 个主题（未知主题退出码 2）、`version -Json` / `contract -Json` 自描述、JSONL 13 事件与 10 项状态文档；新增 `docs/agent-automation.md`（PS 5.1 / PS 7 / Git Bash 示例，无需 MCP 服务器）。
+- **可靠性、安全与脱敏测试**：新增 `tests/Run-BetaReliabilityTests.ps1`（16 项）与 `tests/Run-BetaSecurityTests.ps1`（23 项），在 PS 5.1 与 PS 7 双引擎运行并纳入发布测试。
+- **发布与项目页**：Beta 资产固定为 `Whinset-v3.0.0-beta.1-windows.zip`、`beatwin.txt`、`SHA256SUMS.txt`、`acceptance-matrix.json`（无独立 `.ps1` 资产）；新增极简浅色 `index.html`（Stable `v2.6.0` 与 Beta 分离展示，配真实截图），用于 GitHub Pages 根路径。
+
+### 安装可靠性与安全修复
+
+- 12 领域审计修复：WinGet 启动异常按 `min(10, attempt*3)` 秒退避重试（刷新源后不再重复刷新）、OpenJDK Machine/User 两作用域 PATH 合并去重、Go 版本探测失败判 `Failed`、Microsoft 签名者 CN/O 锚定匹配、winget 版本行首锚定解析、PATH 更新后发送 `WM_SETTINGCHANGE` 广播、数据根路径拒绝首尾空白组件。
+- 提权 Worker 在 `Import-Module` 前校验 `-ManifestSha256` 与冻结快照 `engine-manifest.json`（逐文件哈希、无多余文件、无重解析点、防路径遍历）；nonce 32 位十六进制与 `-30 < age <= 600` 秒时间窗、原子消费标记防重放。
+- 日志/事件/结果字段凭据脱敏（统一替换字面量 `[REDACTED]`），覆盖 `events.jsonl`、`operations.jsonl`、`Detail`/`Error` 与错误详情区块，并诚实披露未挂钩的 `Start-Transcript` 原始主机输出边界。
+- 引导脚本支持资产后缀：`New-WhinsetBootstrapFile` 与 `Build-Release.ps1` 正确生成并验证指向 `Whinset-v3.0.0-beta.1-windows.zip` 的 `beatwin.txt`；`Get-WhinsetBootstrapManifest` 在钉住版本基址的前提下严格校验可选后缀（拒绝查询串、错误域名、尾部多余连字符等）。
+- 实机联调修复：仅 `Kind=package` 的操作回填包状态，避免 `config-fnm`/`config-uv` 将 `fnm`/`uv` 的 Installed 状态覆盖为 Unknown；Result 页无契约结果时改为非阻断拒绝提示（替代不弹出的模态框），计划表“计划操作”列加宽。
+- 文档与版本标识：产品定位统一为 `Whinset — Windows Workspace Provisioning System`，`WhinsetVersion`、目录 `CatalogVersion` 等更新为 `3.0.0-beta.1`（模块清单 `ModuleVersion` 保持 `3.0.0`）；可信计划版本门使 alpha.1 保存计划不在 beta.1 重放；稳定版 Latest 仍为 `v2.6.0`，预发布 `StableEligible=false` 且标记 GUI 真实安装/UAC/干净机/重启等项为 `NOT RUN`。
+
 ## [3.0.0-alpha.1] - 2026-12-25（Prerelease）
 
 ### 新增
@@ -192,7 +211,8 @@
 
 - 形成 workstation provisioning system（工作站部署系统）。
 
-[未发布]: https://github.com/styayur/whinset/compare/v3.0.0-alpha.1...HEAD
+[未发布]: https://github.com/styayur/whinset/compare/v3.0.0-beta.1...HEAD
+[3.0.0-beta.1]: https://github.com/styayur/whinset/releases/tag/v3.0.0-beta.1
 [3.0.0-alpha.1]: https://github.com/styayur/whinset/releases/tag/v3.0.0-alpha.1
 [2.6.0]: https://github.com/styayur/whinset/releases/tag/v2.6.0
 [2.5.3]: https://github.com/styayur/whinset/releases/tag/v2.5.3

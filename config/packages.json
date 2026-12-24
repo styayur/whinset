@@ -1,6 +1,6 @@
 ﻿{
   "SchemaVersion": 2,
-  "CatalogVersion": "3.0.0-alpha.1",
+  "CatalogVersion": "3.0.0-beta.1",
   "Profiles": {
     "custom": {
       "Groups": [],

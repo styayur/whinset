@@ -1,6 +1,6 @@
 ﻿# Whinset
 
-面向 Windows 11 的装机工具，复用已验证的软件，补齐缺项。
+**Whinset — Windows Workspace Provisioning System（Windows 工作区供应系统）**：确定性 Windows 11 部署计划、精确软件包标识与同账户一次 UAC 协同执行。复用已验证的软件，补齐缺项——不是包管理器前端，也不是系统“优化器”。
 
 [下载完整 ZIP](https://github.com/styayur/whinset/releases/latest) · [English](README.md)
 
@@ -22,9 +22,11 @@
 2. 双击 `Run.bat`。
 3. 按提示操作：按回车安装 / 整理当前选择；输入 `2` 自选软件；输入 `3` 查看日志；输入 `Q` 退出。需要机器级权限时，按 Windows 的 UAC 提示授权。
 
-### 图形界面（3.0.0-alpha.1 预发布）
+### 稳定版与预发布版本
 
-Whinset 3.0 路线新增原生 WPF 图形界面（双层交付：`v2.6.0` 仍是稳定 Latest，`v3.0.0-alpha.1` 为公开 Prerelease）。从预发布页下载 `Whinset-v3.0.0-alpha.1.zip` 解压后双击 `Whinset-GUI.cmd`，即可在普通权限下进行环境概览、软件勾选（默认六项）、计划审阅、存储查看、配置校验导入导出与 JSONL 实时事件执行监控。GUI 与 `Run.bat`、CLI 并存，不执行导入的配置文件，也不强制结束正在运行的安装器。详见 [GUI 指南](docs/gui.md)。
+- **稳定版 Latest —— `v2.6.0`（推荐日常使用）**：从 [最新 Release](https://github.com/styayur/whinset/releases/latest) 下载 `Whinset-v2.6.0.zip`，解压后双击 `Run.bat`。
+- **预发布 Beta —— `v3.0.0-beta.1`（Orchestration）**：GitHub 公开 **Prerelease**，**不会**把 `Latest` 从 `v2.6.0` 抢走。从[标签发布页](https://github.com/styayur/whinset/releases/tag/v3.0.0-beta.1)下载 `Whinset-v3.0.0-beta.1-windows.zip`（并用随附 `SHA256SUMS.txt` 核对哈希），解压到非系统目录后双击 `Whinset-GUI.cmd`。原生 WPF 界面提供 **选择 Select → 审阅 Review → 执行 Execute → 结果 Result** 四阶段流程、软件筛选、纯数据预设导出（绝不自动执行）、只读恢复检查与契约结果导出。脚本与压缩包**未做 Authenticode 代码签名**；GUI 内真实安装、真实 UAC 弹窗点击、干净机端到端安装与重启续跑在[验收矩阵](docs/acceptance/windows-v3.0.0-beta.1.json)中如实标为 **NOT RUN**。
+- 上一预发布 `v3.0.0-alpha.1`（Manifestation，资产名 `Whinset-v3.0.0-alpha.1.zip`）首次引入六标签 WPF 界面；由于可信计划的版本门校验，alpha.1 保存的计划不能在 beta.1 上直接重放（请重新 `plan` 或使用预设）。GUI 与 `Run.bat`、CLI 并存，不执行导入的配置文件，也不强制结束正在运行的安装器。详见 [GUI 指南](docs/gui.md)、[安装可靠性审计](docs/install-reliability.md)与 [Agent 自动化指南](docs/agent-automation.md)。
 
 主界面示例：
 
@@ -96,6 +98,7 @@ D:\data\whinset\logs\20261208-232144-0ef37ca0\
 - [安全模型](docs/security-model.md)
 - [CLI 参考](docs/cli.md)
 - [配置参考](docs/configuration.md)
+- [GUI 指南](docs/gui.md) · [安装可靠性审计](docs/install-reliability.md) · [Agent 与自动化集成](docs/agent-automation.md)
 
 ## 许可证
 

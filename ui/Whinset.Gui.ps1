@@ -9,6 +9,13 @@ Add-Type -AssemblyName WindowsBase
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 $ErrorActionPreference = 'Stop'
+$startupWatch = [Diagnostics.Stopwatch]::StartNew()
+try {
+    if (-not ('WhinsetGuiDpi.NativeMethods' -as [type])) {
+        Add-Type -Namespace WhinsetGuiDpi -Name NativeMethods -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware();' -ErrorAction Stop
+    }
+    [void][WhinsetGuiDpi.NativeMethods]::SetProcessDPIAware()
+} catch { }
 
 $uiRoot = $PSScriptRoot
 if (-not $uiRoot) { $uiRoot = Split-Path $MyInvocation.MyCommand.Path -Parent }
@@ -40,13 +47,17 @@ $script:SettingsPath = (Get-WhinsetGuiSettingsPath)
 $script:RunEventsPath = ''
 $script:EventLine = 0
 $script:ActiveJob = $null
+$script:RunDirectory = ''
+$script:RunEventsAll = @()
+$script:LastResultSummary = $null
+$script:LastResultPayload = ''
 
 # ---------- XAML ----------
 $xamlText = [IO.File]::ReadAllText((Join-Path $uiRoot 'Whinset.Gui.xaml'), (New-Object Text.UTF8Encoding($false)))
 $window = [System.Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xamlText)))
 
 $script:Ui = @{}
-foreach ($name in @('VersionText','EnvStatusText','StatusText','DoctorGrid','PackageGrid','SearchBox','SelectCountText','DefaultBtn','ClearSelBtn','ReviewBtn','PlanInfoText','PlanGrid','BlockersText','StorageSummaryText','RootsGrid','DisksGrid','RefreshDrivesBtn','ImportBtn','ExportBtn','SettingsText','OpenSettingsFileBtn','StartBtn','CancelBtn','ContractGrid','EventListBox')) {
+foreach ($name in @('MainTabs','VersionText','EnvStatusText','StatusText','DoctorGrid','PackageGrid','SearchBox','FilterBox','EmptySelectText','SelectCountText','DefaultBtn','ClearSelBtn','ExportPresetBtn','NextToReviewBtn','ReviewBtn','NextToExecuteBtn','PlanInfoText','PlanGrid','BlockersText','StorageSummaryText','RootsGrid','DisksGrid','RefreshDrivesBtn','ImportBtn','ExportBtn','SettingsText','OpenSettingsFileBtn','StartBtn','CancelBtn','OpenRunFolderBtn','RunProgressBar','ExecSummaryText','ElevationBannerText','EventListBox','ResultBannerText','ResultSummaryText','ContractGrid','ResultDetailText','StatusRefreshBtn','RecoverInspectBtn','ExportResultBtn','OpenResultRunFolderBtn')) {
     $script:Ui[$name] = $window.FindName($name)
     if ($null -eq $script:Ui[$name]) { throw "XAML control missing: $name" }
 }
@@ -122,10 +133,13 @@ function Complete-WhinsetGuiRun {
     $script:RunTimer.IsEnabled = $false
     $script:Ui.CancelBtn.IsEnabled = $false
     $job.Process.WaitForExit()
-    Update-StartButtonState
     $tail = Get-WhinsetGuiNewEvents -Path $script:RunEventsPath -StartLine $script:EventLine
     $script:EventLine = [int]$tail.NextLine
-    foreach ($event in $tail.Events) { Add-EventLine (Format-WhinsetGuiEvent $event) }
+    foreach ($event in $tail.Events) {
+        Add-EventLine (Format-WhinsetGuiEvent $event)
+        $script:RunEventsAll = @($script:RunEventsAll) + @($event)
+    }
+    $script:Ui.RunProgressBar.Visibility = [System.Windows.Visibility]::Collapsed
     $code = [int]$job.Process.ExitCode
     $output = if (Test-Path -LiteralPath $job.OutFile) { [IO.File]::ReadAllText($job.OutFile, [Text.Encoding]::UTF8) } else { '' }
     $errText = if (Test-Path -LiteralPath $job.ErrFile) { [IO.File]::ReadAllText($job.ErrFile, [Text.Encoding]::UTF8) } else { '' }
@@ -134,14 +148,31 @@ function Complete-WhinsetGuiRun {
     $parsed = $null
     if ($startIndex -ge 0) { try { $parsed = Convert-WhinsetGuiApplyResult -Json ($trimmed.Substring($startIndex)) } catch { $parsed = $null } }
     if ($null -ne $parsed) {
-        $script:Ui.ContractGrid.ItemsSource = $parsed.Items
-        if ([bool]$parsed.Ok) { Set-Status ("Run finished: $($parsed.Status)  运行完成") }
-        else { Set-Status ("Run finished: exit $($parsed.ExitCode) — $($parsed.Status) $($parsed.Error)") }
-    } elseif ($code -ne 0) {
-        Set-Status ("Run finished: exit $code — $(($errText).Trim())")
+        $summary = Get-WhinsetGuiContractSummary -Items $parsed.Items -ExitCode $parsed.ExitCode -Status $parsed.Status -RunId $parsed.RunId -PlanHash $parsed.PlanHash -FailureReason $parsed.Error -LogPath $parsed.LogPath
+        $script:LastResultSummary = $summary
+        $script:LastResultPayload = $trimmed.Substring($startIndex)
+        $script:Ui.ContractGrid.ItemsSource = $summary.Items
+        $script:Ui.ResultBannerText.Text = $summary.BannerText
+        $script:Ui.ResultSummaryText.Text = $summary.SummaryText
+        $detailLines = @("RunId: $($summary.RunId)", "PlanHash: $($summary.PlanHash)")
+        if ($summary.LogPath) { $detailLines += "LogPath: $($summary.LogPath)" }
+        if ($summary.FailureReason) { $detailLines += "FailureReason: $($summary.FailureReason)" }
+        $detailLines += '恢复检查为只读；如需重试请先审阅恢复项再通过 CLI 执行 whinset recover -Retry（重启后继续同样使用该命令）。'
+        $script:Ui.ResultDetailText.Text = ($detailLines -join "`n")
+        Set-Status ("Run finished: exit $($parsed.ExitCode) — $($parsed.Status)")
     } else {
-        Set-Status 'Run finished: exit 0'
+        $script:LastResultSummary = $null
+        $script:LastResultPayload = ''
+        $script:Ui.ContractGrid.ItemsSource = @()
+        $script:Ui.ResultBannerText.Text = "运行结束但未返回可解析的 JSON 契约结果 (exit $code)"
+        $script:Ui.ResultSummaryText.Text = '未将缺少证据的输出推断为成功；请查看 stderr/stdout 与运行目录日志。'
+        $rawDetail = ($errText.Trim() + "`n" + $trimmed).Trim()
+        if ($rawDetail.Length -gt 6000) { $rawDetail = $rawDetail.Substring(0, 6000) + '...[truncated]' }
+        $script:Ui.ResultDetailText.Text = $rawDetail
+        Set-Status ("Run finished: exit $code — no parseable JSON contract")
     }
+    Update-StartButtonState
+    $script:Ui.MainTabs.SelectedIndex = 3
 }
 
 function Find-VisualCheckBoxes($root) {
@@ -169,12 +200,20 @@ function Update-SelectCountOnly {
 }
 
 function Update-StartButtonState {
-    $ready = ($null -ne $script:Plan) -and (-not $script:PlanHasBlockers) -and ($null -eq $script:ActiveJob) -and ((Get-SelectionSignature) -eq $script:ReviewedSignature) -and $script:ReviewedSignature -ne ''
-    $script:Ui.StartBtn.IsEnabled = [bool]$ready
+    $reviewedReady = ($null -ne $script:Plan) -and (-not $script:PlanHasBlockers) -and ((Get-SelectionSignature) -eq $script:ReviewedSignature) -and $script:ReviewedSignature -ne ''
+    $script:Ui.NextToExecuteBtn.IsEnabled = [bool]($reviewedReady -and ($null -eq $script:ActiveJob))
+    $script:Ui.StartBtn.IsEnabled = [bool]($reviewedReady -and ($null -eq $script:ActiveJob))
 }
 
 function Update-SelectGrid {
+    if ($null -eq $script:Catalog) { return }
     $filter = [string]$script:Ui.SearchBox.Text
+    $filterName = switch ([int]$script:Ui.FilterBox.SelectedIndex) {
+        1 { 'Default' }
+        2 { 'Installed' }
+        3 { 'NotInstalled' }
+        default { 'All' }
+    }
     $rows = @()
     foreach ($p in $script:Catalog.Packages) {
         $key = [string]$p.Key
@@ -192,13 +231,10 @@ function Update-SelectGrid {
         $row = $script:PackageRows[$key]
         $script:CheckedKeys[$key] = [bool]$row.IsChecked
         $row.StatusText = [string]$script:ItemStatus[$key]
-        $matchFilter = $true
-        if (-not [string]::IsNullOrWhiteSpace($filter)) {
-            $matchFilter = ($row.Name.IndexOf($filter, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($row.Key.IndexOf($filter, [StringComparison]::OrdinalIgnoreCase) -ge 0)
-        }
-        if ($matchFilter) { $rows += $row }
+        if (Test-WhinsetGuiPackageFilter -Row $row -Text $filter -Filter $filterName) { $rows += $row }
     }
     $script:Ui.PackageGrid.ItemsSource = $rows
+    if (@($rows).Count -eq 0) { $script:Ui.EmptySelectText.Visibility = [System.Windows.Visibility]::Visible } else { $script:Ui.EmptySelectText.Visibility = [System.Windows.Visibility]::Collapsed }
     Update-SelectCountOnly
 }
 
@@ -275,6 +311,7 @@ $script:Ui.ReviewBtn.Add_Click({
             if ($trimmed) {
                 try { $errObj = ConvertFrom-WhinsetGuiJson -Text $trimmed; if ($errObj.Error) { $msg = [string]$errObj.Error } } catch {}
             }
+            Update-StartButtonState
             Set-Status ('Plan failed: ' + $msg)
             return
         }
@@ -286,7 +323,7 @@ $script:Ui.ReviewBtn.Add_Click({
         $script:Ui.PlanInfoText.Text = ("Plan hash 计划哈希: {0}`nCatalog 目录: {1}    Elevation required 需要提权: {2}`nSelected 选定: {3}    Missing 待安装: {4}    Already installed 已安装: {5}    Unknown 未知: {6}" -f $plan.PlanHash, $plan.CatalogVersion, $plan.RequiresElevation, $plan.SelectedCount, $plan.MissingCount, $plan.AlreadyInstalledCount, $plan.UnknownCount)
         $script:Ui.PlanGrid.ItemsSource = $plan.Operations
         foreach ($op in $plan.Operations) {
-            if ($op.Key -and $script:ItemStatus.ContainsKey([string]$op.Key)) { $script:ItemStatus[[string]$op.Key] = [string]$op.Status }
+            if ($op.Key -and $op.Kind -eq 'package' -and $script:ItemStatus.ContainsKey([string]$op.Key)) { $script:ItemStatus[[string]$op.Key] = [string]$op.Status }
         }
         Update-SelectGrid
         if ($plan.Blockers.Count -gt 0 -or $plan.Warnings.Count -gt 0) {
@@ -320,9 +357,19 @@ $script:Ui.StartBtn.Add_Click({
         New-Item -ItemType Directory -Path $runDir -Force | Out-Null
         $eventsPath = Join-Path $runDir 'events.jsonl'
         $script:RunEventsPath = $eventsPath
+        $script:RunDirectory = $runDir
         $script:EventLine = 0
+        $script:RunEventsAll = @()
+        $script:LastResultSummary = $null
+        $script:LastResultPayload = ''
         $script:Ui.EventListBox.Items.Clear() | Out-Null
         $script:Ui.ContractGrid.ItemsSource = @()
+        $script:Ui.ResultBannerText.Text = '正在执行… Running in progress'
+        $script:Ui.ResultSummaryText.Text = ''
+        $script:Ui.ResultDetailText.Text = ''
+        $script:Ui.ElevationBannerText.Text = ''
+        $script:Ui.ExecSummaryText.Text = '运行已启动，等待 JSONL 事件…'
+        $script:Ui.RunProgressBar.Visibility = [System.Windows.Visibility]::Visible
         Add-EventLine ("run dir: $runDir")
         $script:Ui.StartBtn.IsEnabled = $false
         $script:Ui.CancelBtn.IsEnabled = $true
@@ -387,6 +434,86 @@ $script:Ui.OpenSettingsFileBtn.Add_Click({
     else { Set-Status ('No settings file yet: ' + $script:SettingsPath) }
 })
 
+$script:Ui.FilterBox.Add_SelectionChanged({ if ($null -ne $script:Catalog) { Update-SelectGrid } })
+$script:Ui.NextToReviewBtn.Add_Click({
+    $script:Ui.MainTabs.SelectedIndex = 1
+    if ($script:ReviewedSignature -and ((Get-SelectionSignature) -ne $script:ReviewedSignature)) {
+        Set-Status 'Selection changed — click Generate plan to re-review 选择已变化，请点击生成计划重新审阅'
+    } else {
+        Set-Status 'Review the plan or click Generate plan 审阅当前计划，或点击生成计划'
+    }
+})
+$script:Ui.NextToExecuteBtn.Add_Click({
+    Update-StartButtonState
+    if ($script:Ui.NextToExecuteBtn.IsEnabled) { $script:Ui.MainTabs.SelectedIndex = 2 }
+})
+$script:Ui.ExportPresetBtn.Add_Click({
+    $dialog = New-Object Microsoft.Win32.SaveFileDialog
+    $dialog.Title = 'Export preset (data-only settings) 导出预设'
+    $dialog.Filter = 'JSON preset|*.json|All files|*.*'
+    $dialog.FileName = 'preset.json'
+    if ([bool]$dialog.ShowDialog($window) -ne $true) { return }
+    try {
+        $base = if (Test-Path -LiteralPath $script:SettingsPath) { Get-WhinsetGuiSettings -Path $script:SettingsPath } else { $null }
+        $doc = Get-WhinsetGuiPresetDocument -BaseSettings $base -PackageKeys @(Get-SelectedKeys)
+        $full = Export-WhinsetGuiPreset -Document $doc -DestinationPath $dialog.FileName
+        Set-Status ('Preset exported (never executed by GUI) 预设已导出: ' + $full + ' — 使用 whinset plan -SettingsPath 审阅后再执行')
+    } catch {
+        [Windows.MessageBox]::Show($window, [string]$_, 'Preset export failed 导出预设失败', [Windows.MessageBoxButton]::OK, [Windows.MessageBoxImage]::Warning) | Out-Null
+    }
+})
+function Open-GuiRunDirectory {
+    if ($script:RunDirectory -and (Test-Path -LiteralPath $script:RunDirectory -PathType Container)) { Invoke-Item -LiteralPath $script:RunDirectory }
+    else { Set-Status 'No run directory yet 本次会话尚未产生运行目录' }
+}
+$script:Ui.OpenRunFolderBtn.Add_Click({ Open-GuiRunDirectory })
+$script:Ui.OpenResultRunFolderBtn.Add_Click({ Open-GuiRunDirectory })
+
+$script:Ui.StatusRefreshBtn.Add_Click({
+    try {
+        Set-Status 'Querying status -Json (read-only)…'
+        $window.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
+        $r = Invoke-WhinsetCliSync -CliArguments @('status','-Json')
+        $text = ($r.Output).Trim()
+        if (-not $text) { $text = ($r.Error).Trim() }
+        if ($text.Length -gt 5000) { $text = $text.Substring(0, 5000) + '...[truncated]' }
+        $script:Ui.ResultDetailText.Text = "whinset status -Json (exit $($r.ExitCode), read-only)`n$text"
+        Set-Status "Status query finished (exit $($r.ExitCode))"
+    } catch { Set-Status ('Status query error: ' + [string]$_) }
+})
+$script:Ui.RecoverInspectBtn.Add_Click({
+    try {
+        Set-Status 'Running read-only recover -Json (never -Retry)…'
+        $window.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
+        $r = Invoke-WhinsetCliSync -CliArguments @('recover','-Json')
+        $text = ($r.Output).Trim()
+        if (-not $text) { $text = ($r.Error).Trim() }
+        if ($text.Length -gt 5000) { $text = $text.Substring(0, 5000) + '...[truncated]' }
+        $script:Ui.ResultDetailText.Text = "whinset recover -Json (exit $($r.ExitCode), read-only — 未传 -Retry)`n如需恢复重试或重启后继续，请确认输出后通过 CLI 执行 whinset recover -Retry。`n$text"
+        Set-Status "Read-only recovery inspection finished (exit $($r.ExitCode))"
+    } catch { Set-Status ('Recover inspect error: ' + [string]$_) }
+})
+$script:Ui.ExportResultBtn.Add_Click({
+    if ($null -eq $script:LastResultSummary) {
+        Set-Status 'Export refused: no contract result yet 尚无结果，拒绝导出'
+        $script:Ui.ResultDetailText.Text = '未生成结果文件：本次会话尚未执行运行，或运行未返回可解析的契约 JSON。绝不伪造结果文件。'
+        return
+    }
+    $dialog = New-Object Microsoft.Win32.SaveFileDialog
+    $dialog.Title = 'Export contract result 导出结果'
+    $dialog.Filter = 'JSON result|*.json'
+    $dialog.FileName = 'result.json'
+    if ([bool]$dialog.ShowDialog($window) -ne $true) { return }
+    try {
+        $full = [IO.Path]::GetFullPath($dialog.FileName)
+        if ([IO.Path]::GetExtension($full) -ine '.json') { throw 'Result export must use a .json extension.' }
+        [IO.File]::WriteAllText($full, (ConvertTo-WhinsetGuiResultExportText -Summary $script:LastResultSummary), (New-Object Text.UTF8Encoding($false)))
+        Set-Status ('Result exported 已导出结果: ' + $full)
+    } catch {
+        Set-Status ('Result export failed: ' + [string]$_)
+    }
+})
+
 # ---------- event tail ----------
 $script:RunTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:RunTimer.Interval = [TimeSpan]::FromMilliseconds(500)
@@ -397,7 +524,15 @@ $script:RunTimer.Add_Tick({
     }
     $tail = Get-WhinsetGuiNewEvents -Path $script:RunEventsPath -StartLine $script:EventLine
     $script:EventLine = [int]$tail.NextLine
-    foreach ($event in $tail.Events) { Add-EventLine (Format-WhinsetGuiEvent $event) }
+    foreach ($event in $tail.Events) {
+        Add-EventLine (Format-WhinsetGuiEvent $event)
+        $script:RunEventsAll = @($script:RunEventsAll) + @($event)
+    }
+    if ($null -ne $script:ActiveJob) {
+        $ep = Get-WhinsetGuiEventProgress -Events $script:RunEventsAll
+        $script:Ui.ExecSummaryText.Text = "已启动 $($ep.StartedCount) 项 / 已完成 $($ep.CompletedCount) 项 / 失败 $($ep.FailedCount) 项（Indeterminate 不确定进度，不伪造百分比）"
+        if ($ep.BannerText) { $script:Ui.ElevationBannerText.Text = $ep.BannerText }
+    }
     if ($null -ne $script:ActiveJob -and $script:ActiveJob.Process.HasExited) { Complete-WhinsetGuiRun }
 })
 
@@ -457,7 +592,10 @@ $window.Add_ContentRendered({
     } else {
         $script:Ui.EnvStatusText.Text = 'Environment check unavailable 环境检查不可用'
     }
-    Set-Status 'Ready 就绪'
+    $startupMs = [int]$startupWatch.ElapsedMilliseconds
+    $script:Ui.VersionText.ToolTip = "Startup to ready: $startupMs ms"
+    Set-Status ("Ready 就绪 (startup ${startupMs} ms)")
+    try { $script:Ui.SearchBox.Focus() | Out-Null } catch { }
 })
 
 [void]$window.ShowDialog()

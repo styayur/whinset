@@ -32,3 +32,22 @@ Windows 管理员授权被取消时返回 `4`，重新运行会再次请求正�
 用 `status` 查询实际任务编号。此入口保留给同版本任务；升级到 2.5.1 后，正常使用本版 `Run.bat` 或 `apply`，依据当前环境生成新记录。旧 `Start-Whinset.cmd` 和显式 `-DataRoot` 接口继续兼容。
 
 目录实际无法读写、完整设置损坏或磁盘绑定不匹配时，按日志中的具体路径处理。无需为正常已有 `D:\apps` 手工接管共享父目录权限。涉及卸载、系统改动和恢复范围的说明集中在 [README](../README.md#风险与适用边界)。
+
+## 只读检查、恢复重试与重启（3.0.0-beta.1）
+
+- `whinset.ps1 recover -Json` 是**只读**恢复检查：返回是否可恢复与建议，不修改状态、不启动安装。自定义状态目录需同时传 `-StateDirectory <路径>`。GUI 结果页的 `Recover inspect 恢复检查（只读）` 按钮严格调用这一模式，**绝不**从 GUI 自动触发恢复重试。
+- 确认输出无误后由人工在 CLI 执行 `whinset.ps1 recover -RunId "<RunId>" -Retry`（必要时加 `-StateDirectory`）。如果上次运行以 `3010`（需要重启）结束，先保存工作并重启 Windows，再运行 `recover -Retry` 或重新执行已审阅的 `apply`（`apply` 每次都会重新识别已装软件，已验证项不会盲目重装）。
+- 跨版本任务不重放：可信计划门（`Get-WhinsetTrustedPlan`）要求计划中的 `WhinsetVersion` 与当前版本一致。`v3.0.0-alpha.1` 生成的计划不能在 `3.0.0-beta.1` 下恢复或重放，请升级后重新生成计划。
+- Whinset 不创建开机自启任务或计划任务来自动续跑安装；所有恢复步骤都在用户显式调用后发生。
+
+## 可复现预设（Preset）与恢复的区别
+
+预设（`preset.json` 或完整 `settings.json`）描述**期望的软件选择与目录布局**，是跨机器、跨版本迁移的正确载体；而 `recover` 面向**同一版本、同一台机器、同一账户**的未完成任务接续。
+
+使用预设重建环境（详见 [GUI 指南](gui.md#可复现预设reproducible-presets) 与 [Agent 自动化指南](agent-automation.md)）：
+
+1. 在源机器导出 `preset.json`（GUI `Export preset` 或手写符合 `config/settings.schema.json` 的文件），并在外部记录其 SHA-256 与来源 `CatalogVersion`（例如 `3.0.0-beta.1`）。
+2. 在目标机器核对非 C 盘路径、`ProtectedPaths` 与卷绑定 `Bindings`（卷身份不匹配会明确报错，不会静默改盘）。
+3. 先生成新计划审阅：`whinset.ps1 plan -SettingsPath D:\path\preset.json -Json`。
+4. 审阅无 Blockers 后再执行 `apply -SettingsPath ...` 或导入 GUI 走四阶段流程。
+

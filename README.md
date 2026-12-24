@@ -1,6 +1,6 @@
 # Whinset
 
-Prepare a Windows 11 desktop with WinGet. Whinset checks installed packages before installing missing ones and prefers a non-system drive for supported paths.
+**Whinset — Windows Workspace Provisioning System.** Deterministic Windows 11 workspace provisioning with exact package identities and one same-user UAC orchestration. Whinset checks installed packages before installing missing ones and prefers a non-system drive for supported paths — it is not a package-manager front-end or a system optimizer.
 
 [Download the full ZIP](https://github.com/styayur/whinset/releases/latest) · [简体中文](https://github.com/styayur/whinset/blob/main/README.zh-CN.md)
 
@@ -30,9 +30,13 @@ Whinset keeps verified installations, respects hash and signature failures and l
 
 Software normally goes under `D:\apps`, state under `D:\data\whinset` and caches under `D:\cache`. A missing or replaced bound volume stops affected operations. Windows metadata and installers with fixed paths may still write to the system drive.
 
-### GUI prerelease (v3.0.0-alpha.1)
+### Stable vs. Beta releases
 
-A native WPF GUI is available as the public Prerelease `v3.0.0-alpha.1` (stable Latest remains `v2.6.0`). Extract `Whinset-v3.0.0-alpha.1.zip` and double-click `Whinset-GUI.cmd` to open the normal-privilege interface for environment checks, package selection (default six preselected), plan review, storage inspection, validated non-executable `settings.json` import/export and live JSONL run monitoring. `Run.bat` and the CLI remain unchanged. See [docs/gui.md](docs/gui.md).
+- **Stable Latest — `v2.6.0`**: the recommended release for everyday use. Download from [Latest Release](https://github.com/styayur/whinset/releases/latest) (`Whinset-v2.6.0.zip`). Use `Run.bat` or the CLI.
+- **Beta Prerelease — `v3.0.0-beta.1` (Orchestration)**: a public GitHub **Prerelease**; `Latest` still points to `v2.6.0`. Download `Whinset-v3.0.0-beta.1-windows.zip` from the [tag release](https://github.com/styayur/whinset/releases/tag/v3.0.0-beta.1), verify it against `SHA256SUMS.txt` (and `beatwin.txt`), extract to a non-system folder and double-click `Whinset-GUI.cmd`. The native WPF GUI offers a four-stage workflow (**Select → Review → Execute → Result**), package filters, data-only preset export (never auto-executed), read-only recovery inspection and contract result export. Scripts and archives are **not Authenticode-signed**, and GUI-initiated real installs, UAC prompt clicks, clean-machine end-to-end installs and reboot continuation are marked **NOT RUN** in the [acceptance matrix](docs/acceptance/windows-v3.0.0-beta.1.json).
+- The previous prerelease `v3.0.0-alpha.1` (Manifestation, asset `Whinset-v3.0.0-alpha.1.zip`) introduced the six-tab WPF GUI; saved alpha.1 plans cannot be replayed under beta.1 (version gate). `Run.bat` and the CLI remain available alongside the GUI.
+
+Guides: [GUI](docs/gui.md) · [Install reliability](docs/install-reliability.md) · [Agent & automation](docs/agent-automation.md)
 
 [Configuration](docs/configuration.md) · [CLI](docs/cli.md) · [Recovery](docs/recovery.md) · [Security model](docs/security-model.md) · [Validation](VALIDATION.md) · [Changes](docs/CHANGES-light.md)
 

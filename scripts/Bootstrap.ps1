@@ -11,8 +11,11 @@
     $version = $versionMatch.Groups[1].Value
     $sha = $shaMatch.Groups[1].Value.ToLowerInvariant()
     $url = $urlMatch.Groups[1].Value
-    $expectedUrl = "https://github.com/styayur/whinset/releases/download/$version/Whinset-$version.zip"
-    if ($url -ne $expectedUrl) { throw "Bootstrap URL is not the expected pinned release asset. Expected $expectedUrl" }
+    $expectedBase = "https://github.com/styayur/whinset/releases/download/$version/Whinset-$version"
+    $expectedSuffix = '^-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*[.]zip$'
+    $isExact = ($url -ceq "$expectedBase.zip")
+    if (-not $isExact) { $isExact = ($url.StartsWith($expectedBase + '-', [StringComparison]::Ordinal) -and $url.Substring($expectedBase.Length) -cmatch $expectedSuffix) }
+    if (-not $isExact) { throw "Bootstrap URL is not the expected pinned release asset. Expected $expectedBase[optional-suffix].zip" }
     if ($text -match '(?i)Invoke[-]Expression|[-]EncodedCommand|FromBase64String|/main/|/master/') { throw 'Bootstrap contains a forbidden dynamic or unpinned download pattern.' }
     return [pscustomobject][ordered]@{ Path=(Resolve-WhinsetAbsolutePath -Path $Path); Version=$version; Sha256=$sha; AssetUrl=$url; Text=$text }
 }
@@ -22,11 +25,13 @@ function New-WhinsetBootstrapFile {
         [Parameter(Mandatory)][string]$TemplatePath,
         [Parameter(Mandatory)][string]$Version,
         [Parameter(Mandatory)][string]$Sha256,
-        [Parameter(Mandatory)][string]$OutputPath
+        [Parameter(Mandatory)][string]$OutputPath,
+        [string]$AssetSuffix = ''
     )
+    if ($AssetSuffix -cnotmatch '^$|^[A-Za-z0-9.-]+$') { throw 'AssetSuffix may only be empty or letters, digits, dots and hyphens.' }
     if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'A 64-character SHA-256 is required.' }
     if ($Version -notmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw "Invalid Whinset version: $Version" }
-    $url = "https://github.com/styayur/whinset/releases/download/$Version/Whinset-$Version.zip"
+    $url = "https://github.com/styayur/whinset/releases/download/$Version/Whinset-$Version$AssetSuffix.zip"
     $text = Get-Content -LiteralPath $TemplatePath -Raw -Encoding UTF8
     $text = $text.Replace('__WHINSET_VERSION__',$Version).Replace('__WHINSET_SHA256__',$Sha256.ToLowerInvariant()).Replace('__WHINSET_URL__',$url)
     if ($text -match '__WHINSET_') { throw 'Bootstrap template still contains unresolved placeholders.' }

@@ -101,13 +101,64 @@ function Append-WhinsetJsonLine {
 
 function Get-WhinsetTimestamp { return (Get-Date).ToUniversalTime().ToString('o') }
 
+function Protect-WhinsetLogText {
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return $Text }
+    $t = $Text
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)Authorization\s*:\s*[^\r\n]+', 'Authorization: [REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+', 'Bearer [REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)("(?:token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)"\s*:\s*")((?:\\.|[^"\\])*)(")', '${1}[REDACTED]${3}')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)\b(token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)(\s*[=:]\s*)(["''])((?:\\.|(?!\3).)*)\3', '${1}${2}${3}[REDACTED]${3}')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)\b(token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)(\s*[=:]\s*)([^\s,;"}''\]\]&]+)', '${1}${2}[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bgithub_pat_[A-Za-z0-9_]{16,}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bgh[opsur]_[A-Za-z0-9]{16,}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bsk-[A-Za-z0-9_-]{16,}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bAKIA[0-9A-Z]{16}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b', '[REDACTED]')
+    return $t
+}
+
+function Test-WhinsetSensitiveLogKey {
+    param([AllowNull()][string]$Name)
+    return ($Name -match '^(?i:token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|authorization)$')
+}
+
+function Protect-WhinsetLogField {
+    param([AllowNull()][string]$Name, [AllowNull()]$Value, [int]$Depth = 8)
+    if (Test-WhinsetSensitiveLogKey -Name $Name) { return '[REDACTED]' }
+    return (Protect-WhinsetLogValue -Value $Value -Depth $Depth)
+}
+
+function Protect-WhinsetLogValue {
+    param([AllowNull()]$Value, [int]$Depth = 8)
+    if ($null -eq $Value -or $Depth -le 0) { return $null }
+    if ($Value -is [string]) { return (Protect-WhinsetLogText -Text $Value) }
+    if ($Value -is [bool] -or $Value -is [byte] -or $Value -is [int16] -or $Value -is [int32] -or $Value -is [int64] -or $Value -is [double] -or $Value -is [single] -or $Value -is [decimal]) { return $Value }
+    if ($Value -is [System.Collections.IDictionary]) {
+        $map = [ordered]@{}
+        foreach ($k in $Value.Keys) { $map[[string]$k] = Protect-WhinsetLogField -Name ([string]$k) -Value $Value[$k] -Depth ($Depth - 1) }
+        return [pscustomobject]$map
+    }
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        $map = [ordered]@{}
+        foreach ($p in $Value.PSObject.Properties) { $map[$p.Name] = Protect-WhinsetLogField -Name $p.Name -Value $p.Value -Depth ($Depth - 1) }
+        return [pscustomobject]$map
+    }
+    if ($Value -is [System.Collections.IEnumerable]) {
+        $items = @()
+        foreach ($item in $Value) { $items += ,(Protect-WhinsetLogValue -Value $item -Depth ($Depth - 1)) }
+        return ,$items
+    }
+    return $Value
+}
+
 function ConvertTo-WhinsetErrorDetails {
     param([Parameter(Mandatory)][AllowEmptyString()]$ErrorRecord,[string]$Phase='')
     $detail=[ordered]@{ Time=[DateTimeOffset]::Now.ToString('o'); Message=''; Stack=''; Position=''; Category=''; ExceptionType=''; Phase=$Phase }
     if ($ErrorRecord -is [Management.Automation.ErrorRecord]) {
         $detail.Message=[string]$ErrorRecord.Exception.Message
         $detail.Stack=[string]$ErrorRecord.ScriptStackTrace
-        $detail.Position=[string]$ErrorRecord.InvocationInfo.PositionMessage
+        if ($null -ne $ErrorRecord.InvocationInfo) { $detail.Position=[string]$ErrorRecord.InvocationInfo.PositionMessage }
         $detail.Category=[string]$ErrorRecord.FullyQualifiedErrorId
         $detail.ExceptionType=$ErrorRecord.Exception.GetType().FullName
     } elseif ($ErrorRecord -is [Exception]) {
@@ -124,6 +175,7 @@ function ConvertTo-WhinsetErrorDetails {
         if (-not $detail.Message) { $detail.Message=[string]$ErrorRecord }
     }
     if ($Phase) { $detail.Phase=$Phase }
+    foreach ($key in @($detail.Keys)) { if ($detail[$key] -is [string]) { $detail[$key] = Protect-WhinsetLogText -Text $detail[$key] } }
     return [pscustomobject]$detail
 }
 
