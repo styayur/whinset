@@ -65,6 +65,12 @@
 | `Blocked` | `Blocked`（运行被取消时为 `Cancelled`） |
 | `Pending` / `Running`（运行被取消时） | `Cancelled` |
 
+### recover 与 storage 信封（3.0.0-beta.2 补充）
+
+- `recover -Retry -Json` 在既有信封（`Ok`、`ExitCode`、`Status`、`RunId`、`PlanHash`、`State`、`Recovery`、`RunDirectory`、`LogPath`）上补充 **`Contract`** 对象（与 `apply -Json` 同构的逐项契约状态）与 **`Error`** 字段；GUI 结果页与脚本可直接复用契约汇总。
+- `storage inspect|validate|save|defaults -Json` 返回**报告信封**：`Version`、`Command`、`Action`、`Ok`、`ExitCode`、`TargetPath`、`TargetSource`（`Environment`/`StateRoot`）、`TargetExists`、`SavedReadable`、`Editable`、`Layout`、`Storage`（候选/生效布局对象）、`VolumesVerified`、`Issues`（字符串数组）、`Notes`。校验拒绝仍返回报告信封（`Ok=false`、`Issues` 列出原因）；无效输入走通用错误信封（`Ok=false`、`Command`、`ExitCode=2`、`Error`、`ErrorDetails`）。语义边界见 [CLI 文档](cli.md#存储设置动词-storage300-beta2-补充)。
+- 提权拒绝时，运行目录 `events.jsonl`（运行记录，非 `-EventsPath` 协议汇）**自 beta.2 起无条件**追加 `elevation.denied`（含 `Reason` 与 `ElevatedOperationCount`）；提权通道本身失败追加 `elevation.failed`。二者是运行记录事件，不改变 `-EventsPath` 协议事件名集合（仍为 13 种）。
+
 ## 退出码
 
 | 退出码 | 含义 |

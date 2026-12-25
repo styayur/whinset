@@ -135,7 +135,22 @@ try {
         try { Save-SetupState -Status 'Failed' -Detail $_.Exception.Message } catch { Write-Warning "Could not save state: $_" }
     }
 } finally {
-    if ($transcriptStarted) { Stop-Transcript | Out-Null }
+    if ($transcriptStarted) {
+        Stop-Transcript | Out-Null
+        $transcriptStarted = $false
+        try {
+            if (Test-Path -LiteralPath $script:LogFile -PathType Leaf) {
+                $logBytes = [IO.File]::ReadAllBytes($script:LogFile)
+                $isUtf16 = $logBytes.Length -ge 2 -and $logBytes[0] -eq 0xFF -and $logBytes[1] -eq 0xFE
+                $rawLog = if ($isUtf16) { [Text.Encoding]::Unicode.GetString($logBytes) } else { [Text.Encoding]::UTF8.GetString($logBytes) }
+                $redactedLog = Protect-SetupNewPCLogText $rawLog
+                if ($redactedLog -cne $rawLog) {
+                    $encoder = if ($isUtf16) { [Text.Encoding]::Unicode } else { (New-Object Text.UTF8Encoding($false)) }
+                    [IO.File]::WriteAllBytes($script:LogFile, $encoder.GetBytes($redactedLog))
+                }
+            }
+        } catch { Write-Warning "Transcript redaction pass failed: $($_.Exception.Message)" }
+    }
     if ($lockHeld) { $mutex.ReleaseMutex() }
     if ($null -ne $mutex) { $mutex.Dispose() }
 }

@@ -12,6 +12,7 @@ Usage:
   whinset doctor [-Json]
   whinset resolve <query> [-Json]
   whinset recover [-RunId <id>] [-Retry] [-Json]
+  whinset storage [inspect|validate|save|defaults] [-SettingsPath <draft.json>] [-Json]
   whinset install-cli [-SettingsPath config/genesis.json]
   whinset genesis inspect|prepare|resume [-SettingsPath <json>] [-HandoffPath <json>] [-Json]
   whinset migration plan -DataRoot D:\OldWhinset -SettingsPath config/genesis.json [-Json]
@@ -55,7 +56,7 @@ Examples:
   whinset doctor
   whinset recover -Retry
 
-Topics: plan, apply, status, doctor, resolve, recover, install-cli, version, foundation, update, genesis, migration, security, cancel, contract, events, exit-codes, automation.
+Topics: plan, apply, status, doctor, resolve, recover, storage, install-cli, version, foundation, update, genesis, migration, security, cancel, contract, events, exit-codes, automation.
 Run 'whinset help apply', 'whinset help security', 'whinset help exit-codes' or 'whinset help automation' for details.
 "@
     }
@@ -66,6 +67,7 @@ Run 'whinset help apply', 'whinset help security', 'whinset help exit-codes' or 
         'doctor' { return "whinset doctor`n`nRuns read-only environment checks for Windows 11, architecture, PowerShell, WinGet, sources, catalog, plan engine, state compatibility and restart state." }
         'resolve' { return "whinset resolve <query>`n`nShows package Keys, names, vendors, exact Source:Id identities, architecture, scope and privilege. Display names are never accepted as installation selectors." }
         'recover' { return "whinset recover [-RunId <id>] [-Retry]`n`nShows pending operations and recovery limits. -Retry uses the saved, reconstructed and hash-verified plan. If a restart is still required in the same boot, it returns 3010 instead of continuing." }
+        'storage' { return "whinset storage inspect|validate|save|defaults [-SettingsPath <draft.json>]`n`nReads, validates and saves the managed storage settings document (state-root settings.json, or WHINSET_STORAGE_CONFIG when set). validate and save take a candidate layout from -SettingsPath or an inline -Storage object, rebind volumes live, and never create, move or delete managed directories, software or user data beyond the state directory that hosts the settings file. LegacyDataRoot layouts are read-only here. A successful save invalidates previously generated plans." }
         'foundation' { return "whinset foundation plan|apply|doctor|fetch|repair`nDefault Foundation: PowerShell7, ClashVerge, Bitwarden. -Profile WHUT adds WUTNet; -Package selects individual capabilities. Shares -SettingsPath/Storage with development; explicit -DataRoot keeps legacy layout. Fetch downloads pinned assets, never runs installers. -Offline accepts local pinned WUTNet only and verifies local rescue assets. Read README.md." }
         'update' { return "whinset update check|plan|apply`nFoundation maintenance only. Default check inspects installed capabilities and reviewed pins. Apply executes the requested update; WUTNet can only move to a reviewed pin, PowerShell7 uses exact WinGet upgrade, Bitwarden/Clash retain native update. No subscription or password access." }
         'genesis' { return "whinset genesis inspect|prepare|resume`nInspect is read-only. Prepare stages pinned, hash-verified material; it never executes it. Resume validates data-only handoff in the real desktop user and returns a fresh settings request. Use Start-Whinset.cmd to select and install. WinPE currently supports inspection only. No automatic resume task is created." }

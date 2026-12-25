@@ -143,28 +143,53 @@ function Invoke-WhinsetOfficialDownload {
             $offset = [long]0
             if (Test-Path -LiteralPath $partial -PathType Leaf) { $offset = [long](Get-Item -LiteralPath $partial -ErrorAction Stop).Length }
 
-            $request = [Net.HttpWebRequest]::Create($Uri)
-            $request.Method = 'GET'
-            $request.AllowAutoRedirect = $true
-            $request.MaximumAutomaticRedirections = 10
-            $request.Timeout = 60000
-            $request.ReadWriteTimeout = 120000
-            $request.KeepAlive = $false
-            $request.UserAgent = 'Whinset/3.0.0-beta.1'
-            $request.AutomaticDecompression = [Net.DecompressionMethods]::None
-            $defaultProxy = [Net.WebRequest]::DefaultWebProxy
-            if ($null -ne $defaultProxy) { $request.Proxy = $defaultProxy }
-            if ($offset -gt 0 -and $partialValidator) {
-                $ifRange = [string]$partialValidator.ETag
-                if (-not $ifRange -or $ifRange -match '^W/') { $ifRange = [string]$partialValidator.LastModified }
-                if ($ifRange) { $request.Headers['If-Range'] = $ifRange }
-                $request.AddRange([long]$offset)
-            } elseif ($offset -gt 0) {
-                Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
-                $offset = [long]0
+            # Redirects are followed hop-by-hop: every hop must be HTTPS and on
+            # the approved Microsoft endpoint list, not just the final response.
+            $approvedHosts = @('aka.ms','download.sysinternals.com','download.microsoft.com','download.visualstudio.microsoft.com','downsys.microsoft.com')
+            $currentUri = $Uri
+            $hop = 0
+            while ($true) {
+                $hop++
+                $candidate = [Net.HttpWebRequest]::Create($currentUri)
+                $candidate.Method = 'GET'
+                $candidate.AllowAutoRedirect = $false
+                $candidate.Timeout = 60000
+                $candidate.ReadWriteTimeout = 120000
+                $candidate.KeepAlive = $false
+                $candidate.UserAgent = 'Whinset/3.0.0-beta.2'
+                $candidate.AutomaticDecompression = [Net.DecompressionMethods]::None
+                $defaultProxy = [Net.WebRequest]::DefaultWebProxy
+                if ($null -ne $defaultProxy) { $candidate.Proxy = $defaultProxy }
+                if ($offset -gt 0 -and $partialValidator) {
+                    $ifRange = [string]$partialValidator.ETag
+                    if (-not $ifRange -or $ifRange -match '^W/') { $ifRange = [string]$partialValidator.LastModified }
+                    if ($ifRange) { $candidate.Headers['If-Range'] = $ifRange }
+                    $candidate.AddRange([long]$offset)
+                }
+                $hopResponse = $null
+                $hopWebException = $null
+                try {
+                    $response = [Net.HttpWebResponse]$candidate.GetResponse()
+                    break
+                } catch [Net.WebException] {
+                    $hopWebException = $_.Exception
+                    if ($hopWebException.Response) { $hopResponse = [Net.HttpWebResponse]$hopWebException.Response }
+                }
+                $hopStatus = if ($hopResponse) { [int]$hopResponse.StatusCode } else { 0 }
+                if ($hopResponse -and $hopStatus -in @(301,302,303,307,308)) {
+                    $location = [string]$hopResponse.Headers['Location']
+                    $hopResponse.Close()
+                    $next = $null
+                    if ($location) { try { $next = New-Object Uri([Uri]$currentUri, $location) } catch { $next = $null } }
+                    if (-not $next) { $permanentHttpError = $true; throw 'The Microsoft download sent an invalid redirect Location header.' }
+                    if ($next.Scheme -ne 'https' -or $next.Host -notin $approvedHosts) { $permanentHttpError = $true; throw "The Microsoft download redirected to an unapproved endpoint at hop $hop : $($next.Host)" }
+                    if ($hop -gt 10) { $permanentHttpError = $true; throw 'The Microsoft download exceeded 10 redirect hops.' }
+                    $currentUri = $next.AbsoluteUri
+                    continue
+                }
+                if ($hopResponse) { $hopResponse.Close() }
+                throw $hopWebException
             }
-
-            $response = [Net.HttpWebResponse]$request.GetResponse()
             $finalHost = [string]$response.ResponseUri.Host
             if ($response.ResponseUri.Scheme -ne 'https' -or $finalHost -notin @('aka.ms','download.sysinternals.com','download.microsoft.com','download.visualstudio.microsoft.com')) {
                 throw "The approved Microsoft download redirected to an unapproved endpoint: $($response.ResponseUri.Host)"
@@ -202,7 +227,24 @@ function Invoke-WhinsetOfficialDownload {
                     $partialValidator = $null
                     throw "The server returned an invalid byte range while resuming the download: $rangeHeader"
                 }
-                if ($rangeMatch.Groups[3].Value -ne '*') { $expectedTotal = [long]$rangeMatch.Groups[3].Value }
+                $declaredStart = [long]$rangeMatch.Groups[1].Value
+                $declaredEnd = [long]$rangeMatch.Groups[2].Value
+                if ($response.ContentLength -ge 0 -and $declaredEnd -ne ($declaredStart + [long]$response.ContentLength - 1)) {
+                    if (Test-Path -LiteralPath $partial -PathType Leaf) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue }
+                    if (Test-Path -LiteralPath $partialMeta -PathType Leaf) { Remove-Item -LiteralPath $partialMeta -Force -ErrorAction SilentlyContinue }
+                    $partialValidator = $null
+                    throw "The resumed byte range end does not match the response body length ($rangeHeader; Content-Length $($response.ContentLength))."
+                }
+                if ($rangeMatch.Groups[3].Value -ne '*') {
+                    $declaredTotal = [long]$rangeMatch.Groups[3].Value
+                    if ($declaredTotal -le $declaredEnd) {
+                        if (Test-Path -LiteralPath $partial -PathType Leaf) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue }
+                        if (Test-Path -LiteralPath $partialMeta -PathType Leaf) { Remove-Item -LiteralPath $partialMeta -Force -ErrorAction SilentlyContinue }
+                        $partialValidator = $null
+                        throw "The resumed Content-Range total ($declaredTotal) is inconsistent with the served window."
+                    }
+                    $expectedTotal = $declaredTotal
+                }
                 elseif ($response.ContentLength -ge 0) { $expectedTotal = $offset + [long]$response.ContentLength }
                 $append = ($offset -gt 0)
             } elseif ($status -eq 200) {
@@ -235,6 +277,7 @@ function Invoke-WhinsetOfficialDownload {
             }
             if (Test-Path -LiteralPath $Destination -PathType Leaf) { Remove-Item -LiteralPath $Destination -Force -ErrorAction Stop }
             Move-Item -LiteralPath $partial -Destination $Destination -Force -ErrorAction Stop | Out-Null
+            if (Test-Path -LiteralPath $partialMeta -PathType Leaf) { Remove-Item -LiteralPath $partialMeta -Force -ErrorAction SilentlyContinue }
             Write-Verbose ("Download completed via HTTP range/resume ({0} bytes)." -f $actualBytes)
             return
         } catch {
@@ -266,6 +309,7 @@ function Invoke-WhinsetOfficialDownload {
                             if ($retainedZipValid) {
                                 if (Test-Path -LiteralPath $Destination -PathType Leaf) { Remove-Item -LiteralPath $Destination -Force -ErrorAction Stop }
                                 Move-Item -LiteralPath $partial -Destination $Destination -Force -ErrorAction Stop | Out-Null
+                                if (Test-Path -LiteralPath $partialMeta -PathType Leaf) { Remove-Item -LiteralPath $partialMeta -Force -ErrorAction SilentlyContinue }
                                 Write-Verbose ("Download completed from a retained partial file ({0} bytes)." -f $partialBytes)
                                 return
                             }
@@ -898,13 +942,15 @@ function Merge-WhinsetJavaBinPathEntries {
 
 function Add-WhinsetUserPathEntry {
     param([Parameter(Mandatory)][string]$PathEntry, [switch]$Prepend)
-    $prior = [Environment]::GetEnvironmentVariable('Path','User')
+    $priorEntry = Get-WhinsetRawEnvironmentEntry -Scope User -Name Path
+    $prior = [string]$priorEntry.Value
+    $kind = if ($priorEntry.Kind -in @('String','ExpandString')) { $priorEntry.Kind } else { 'ExpandString' }
     $entries = @($prior -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim().TrimEnd('\') })
     $normalized = $PathEntry.Trim().TrimEnd('\')
     if ($Prepend) {
         $entries = @($normalized) + @($entries | Where-Object { $_ -ine $normalized })
-        [Environment]::SetEnvironmentVariable('Path',($entries -join ';'),'User')
-    } elseif (-not ($entries | Where-Object { $_ -ieq $normalized })) { $entries += $normalized; [Environment]::SetEnvironmentVariable('Path',($entries -join ';'),'User') }
+        Set-WhinsetRawEnvironmentEntry -Scope User -Name Path -Value ($entries -join ';') -Kind $kind
+    } elseif (-not ($entries | Where-Object { $_ -ieq $normalized })) { $entries += $normalized; Set-WhinsetRawEnvironmentEntry -Scope User -Name Path -Value ($entries -join ';') -Kind $kind }
     Update-WhinsetSessionPath
     Send-WhinsetEnvironmentChangeBroadcast
     return $prior
@@ -966,15 +1012,19 @@ function Invoke-WhinsetJavaHomeOperation {
     if (-not $jdk) { return (New-WhinsetOperationResult -Status 'Failed' -Error 'A verified Java 21 runtime in the configured location could not be found. The existing C: installation was left untouched.') }
     $priorMachineJava = [Environment]::GetEnvironmentVariable('JAVA_HOME','Machine')
     $priorUserJava = [Environment]::GetEnvironmentVariable('JAVA_HOME','User')
-    $priorMachinePath = [Environment]::GetEnvironmentVariable('Path','Machine')
-    $priorUserPath = [Environment]::GetEnvironmentVariable('Path','User')
+    $priorMachinePathEntry = Get-WhinsetRawEnvironmentEntry -Scope Machine -Name Path
+    $priorUserPathEntry = Get-WhinsetRawEnvironmentEntry -Scope User -Name Path
+    $priorMachinePath = [string]$priorMachinePathEntry.Value
+    $priorUserPath = [string]$priorUserPathEntry.Value
+    $machineKind = if ($priorMachinePathEntry.Kind -in @('String','ExpandString')) { $priorMachinePathEntry.Kind } else { 'ExpandString' }
+    $userKind = if ($priorUserPathEntry.Kind -in @('String','ExpandString')) { $priorUserPathEntry.Kind } else { 'ExpandString' }
     $bin = (Join-Path $jdk 'bin').TrimEnd('\')
     $machineEntries = @(Merge-WhinsetJavaBinPathEntries -ExistingPath $priorMachinePath -OldHomes @($priorMachineJava,$priorUserJava) -NewBin $bin)
     $userEntries = @(Merge-WhinsetJavaBinPathEntries -ExistingPath $priorUserPath -OldHomes @($priorMachineJava,$priorUserJava) -NewBin $bin)
     [Environment]::SetEnvironmentVariable('JAVA_HOME',$jdk,'Machine')
     [Environment]::SetEnvironmentVariable('JAVA_HOME',$jdk,'User')
-    [Environment]::SetEnvironmentVariable('Path',($machineEntries -join ';'),'Machine')
-    [Environment]::SetEnvironmentVariable('Path',($userEntries -join ';'),'User')
+    Set-WhinsetRawEnvironmentEntry -Scope Machine -Name Path -Value ($machineEntries -join ';') -Kind $machineKind
+    Set-WhinsetRawEnvironmentEntry -Scope User -Name Path -Value ($userEntries -join ';') -Kind $userKind
     Update-WhinsetSessionPath
     Send-WhinsetEnvironmentChangeBroadcast
     $env:JAVA_HOME = $jdk

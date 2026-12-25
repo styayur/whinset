@@ -216,3 +216,43 @@ function Resolve-WhinsetAbsolutePath {
     if ([IO.Path]::IsPathRooted($Path)) { return [IO.Path]::GetFullPath($Path) }
     return [IO.Path]::GetFullPath((Join-Path $BasePath $Path))
 }
+
+function Get-WhinsetRawEnvironmentEntry {
+    # Reads the persisted registry value without expanding %VAR% tokens so PATH
+    # edits round-trip expandable entries instead of freezing expanded copies.
+    param([Parameter(Mandatory)][ValidateSet('Machine','User')][string]$Scope, [Parameter(Mandatory)][string]$Name)
+    if ($env:OS -ne 'Windows_NT') { return [pscustomobject][ordered]@{ Value=[Environment]::GetEnvironmentVariable($Name,$Scope); Kind='ExpandString' } }
+    $hive = if ($Scope -eq 'Machine') { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+    $subkey = if ($Scope -eq 'Machine') { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+    $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+    try {
+        $envKey = $baseKey.OpenSubKey($subkey, $false)
+        if (-not $envKey) { return [pscustomobject][ordered]@{ Value=[string][Environment]::GetEnvironmentVariable($Name,$Scope); Kind='ExpandString' } }
+        try {
+            $raw = [string]$envKey.GetValue($Name, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            $kind = 'ExpandString'
+            try { if ([string]$envKey.GetValueKind($Name) -eq 'String') { $kind = 'String' } } catch { }
+            return [pscustomobject][ordered]@{ Value=$raw; Kind=$kind }
+        } finally { $envKey.Close() }
+    } finally { $baseKey.Close() }
+}
+
+function Set-WhinsetRawEnvironmentEntry {
+    param(
+        [Parameter(Mandatory)][ValidateSet('Machine','User')][string]$Scope,
+        [Parameter(Mandatory)][string]$Name,
+        [AllowEmptyString()][string]$Value,
+        [ValidateSet('String','ExpandString')][string]$Kind = 'ExpandString'
+    )
+    if ($Value.Length -gt 32767) { throw "The updated '$Name' environment value would exceed the 32767-character registry limit; the existing value was preserved unchanged." }
+    if ($env:OS -ne 'Windows_NT') { [Environment]::SetEnvironmentVariable($Name,$Value,$Scope); return }
+    $hive = if ($Scope -eq 'Machine') { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+    $subkey = if ($Scope -eq 'Machine') { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+    $registryKind = if ($Kind -eq 'String') { [Microsoft.Win32.RegistryValueKind]::String } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+    $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+    try {
+        $envKey = $baseKey.OpenSubKey($subkey, $true)
+        if (-not $envKey) { throw "The $Scope environment registry key could not be opened for writing." }
+        try { $envKey.SetValue($Name, $Value, $registryKind) } finally { $envKey.Close() }
+    } finally { $baseKey.Close() }
+}

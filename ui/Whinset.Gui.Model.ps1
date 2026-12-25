@@ -430,3 +430,135 @@ function ConvertTo-WhinsetGuiResultExportText {
     }
     return (($doc | ConvertTo-Json -Depth 10) + "`n")
 }
+
+# ---------- storage editing (backed by the CLI 'storage' verb) ----------
+function Test-WhinsetGuiStoragePathShape {
+    param([AllowNull()][string]$Path)
+    $errors = @()
+    if ([string]::IsNullOrWhiteSpace($Path)) { return [pscustomobject]@{ Ok = $false; Errors = @('Path is empty 路径为空') } }
+    $text = [string]$Path
+    if ($text -notmatch '^[A-Za-z]:\\') { $errors += 'Path must start with a drive letter (D:\...) 路径必须以盘符开头' }
+    if ($text.Length -gt 260) { $errors += 'Path is longer than 260 characters 路径超过 260 字符' }
+    if ($text -match '[<>|"?*]') { $errors += 'Path contains invalid characters 路径包含非法字符' }
+    if ($text -match '(^|\\)\.\.?($|\\)') { $errors += 'Path must not contain . or .. segments 路径不得包含 . 或 .. 段' }
+    if ($errors.Count -eq 0 -and $text.Length -le 3) { $errors += 'Path must be a directory below the drive root, not a bare drive 路径须为盘符下的目录' }
+    return [pscustomobject]@{ Ok = ($errors.Count -eq 0); Errors = @($errors) }
+}
+function Set-WhinsetGuiStorageRootsDrive {
+    param([Parameter(Mandatory)][hashtable]$Roots, [Parameter(Mandatory)][string]$Letter)
+    $drive = ($Letter -replace '[:\\].*$', '').ToUpperInvariant()
+    if ($drive -notmatch '^[A-Z]$') { throw 'Storage drive letter must be a single A-Z letter.' }
+    $updated = @{}
+    foreach ($key in $Roots.Keys) {
+        $value = [string]$Roots[$key]
+        if ($value -match '^[A-Za-z]:\\') { $updated[$key] = ($drive + ':\') + $value.Substring(3) }
+        else { $updated[$key] = $value }
+    }
+    return $updated
+}
+function New-WhinsetGuiStorageDraftJson {
+    param(
+        [Parameter(Mandatory)][hashtable]$Roots,
+        [AllowNull()]$BaseDocument = $null,
+        [Parameter(Mandatory)][string]$DestinationPath
+    )
+    $full = [IO.Path]::GetFullPath($DestinationPath)
+    $roles = @('Apps','Runtime','Tools','Data','Cache','Temp','Projects','State','Artifacts','Cli')
+    $rootsObject = [pscustomobject][ordered]@{}
+    foreach ($role in $roles) {
+        if (-not $Roots.ContainsKey($role) -or [string]::IsNullOrWhiteSpace([string]$Roots[$role])) { throw "Missing draft path for role $role." }
+        $rootsObject | Add-Member -NotePropertyName $role -NotePropertyValue ([string]$Roots[$role])
+    }
+    $storage = Get-WhinsetStorageValueSafe $BaseDocument 'Storage' $null
+    $policy = Get-WhinsetStorageValueSafe $storage 'Policy' ([pscustomobject]@{ SystemInstallExceptions = @(); ProtectedPaths = @(); UvLinkMode = 'auto' })
+    $selection = Get-WhinsetStorageValueSafe $BaseDocument 'Selection' $null
+    $artifactSources = Get-WhinsetStorageValueSafe $BaseDocument 'ArtifactSources' @()
+    # The CLI resolves -SettingsPath through the full settings schema before the
+    # storage verb sees it, so the draft must always carry a complete Selection.
+    $selectionOut = [ordered]@{
+        Packages = @((Get-WhinsetStorageValueSafe $selection 'Packages' @()) | ForEach-Object { [string]$_ })
+        PythonVersion = [string](Get-WhinsetStorageValueSafe $selection 'PythonVersion' '3.15')
+        ConfigureEnvironment = [bool](Get-WhinsetStorageValueSafe $selection 'ConfigureEnvironment' $true)
+        SkipCondaInit = [bool](Get-WhinsetStorageValueSafe $selection 'SkipCondaInit' $true)
+    }
+    $document = [ordered]@{
+        SchemaVersion = 1
+        Storage = [ordered]@{ SchemaVersion = 1; Layout = 'SplitRoots'; Roots = $rootsObject; Policy = $policy; Bindings = @() }
+        Selection = $selectionOut
+        ArtifactSources = @($artifactSources)
+    }
+    $parent = Split-Path $full -Parent
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+    [IO.File]::WriteAllText($full, (($document | ConvertTo-Json -Depth 20) + "`n"), (New-Object Text.UTF8Encoding($false)))
+    return $full
+}
+function Convert-WhinsetGuiStorageReport {
+    param([Parameter(Mandatory)][string]$Json)
+    $document = ConvertFrom-WhinsetGuiJson -Text $Json
+    $errorText = [string](Get-WhinsetStorageValueSafe $document 'Error' '')
+    $issues = @((Get-WhinsetStorageValueSafe $document 'Issues' @()))
+    if (-not $errorText -and -not [bool](Get-WhinsetStorageValueSafe $document 'Ok' $true) -and $issues.Count -gt 0) { $errorText = [string]$issues[0] }
+    $storage = Get-WhinsetStorageValueSafe $document 'Storage' $null
+    $rows = @()
+    if ($null -ne $storage) {
+        $roots = Get-WhinsetStorageValueSafe $storage 'Roots' $null
+        if ($null -ne $roots) {
+            foreach ($property in $roots.PSObject.Properties) { $rows += [pscustomobject]@{ Role = [string]$property.Name; PathText = [string]$property.Value } }
+        }
+    }
+    return [pscustomobject][ordered]@{
+        Ok = [bool](Get-WhinsetStorageValueSafe $document 'Ok' $false)
+        ExitCode = [int](Get-WhinsetStorageValueSafe $document 'ExitCode' -1)
+        Action = [string](Get-WhinsetStorageValueSafe $document 'Action' '')
+        TargetPath = [string](Get-WhinsetStorageValueSafe $document 'TargetPath' '')
+        TargetSource = [string](Get-WhinsetStorageValueSafe $document 'TargetSource' '')
+        TargetExists = [bool](Get-WhinsetStorageValueSafe $document 'TargetExists' $false)
+        SavedReadable = [bool](Get-WhinsetStorageValueSafe $document 'SavedReadable' $true)
+        Layout = [string](Get-WhinsetStorageValueSafe $document 'Layout' '')
+        Editable = [bool](Get-WhinsetStorageValueSafe $document 'Editable' $false)
+        VolumesVerified = [bool](Get-WhinsetStorageValueSafe $document 'VolumesVerified' $false)
+        Issues = $issues
+        Rows = $rows
+        Storage = $storage
+        Document = $document
+        Error = $errorText
+    }
+}
+# ---------- recovery tab ----------
+function Convert-WhinsetGuiRecoverReport {
+    param([Parameter(Mandatory)][string]$Json)
+    $document = ConvertFrom-WhinsetGuiJson -Text $Json
+    $recovery = Get-WhinsetStorageValueSafe $document 'Recovery' $null
+    $pending = @((Get-WhinsetStorageValueSafe $recovery 'PendingOperations' @()) | ForEach-Object {
+        $class = [string](Get-WhinsetStorageValueSafe (Get-WhinsetStorageValueSafe $_ 'Recovery') 'Class' '')
+        [pscustomobject][ordered]@{
+            Name = [string](Get-WhinsetStorageValueSafe $_ 'Name' '')
+            Status = [string](Get-WhinsetStorageValueSafe $_ 'Status' '')
+            Privilege = [string](Get-WhinsetStorageValueSafe $_ 'Privilege' '')
+            Error = [string](Get-WhinsetStorageValueSafe $_ 'Error' '')
+            RecoveryClass = $class
+        }
+    })
+    return [pscustomobject][ordered]@{
+        Ok = [bool](Get-WhinsetStorageValueSafe $document 'Ok' $false)
+        ExitCode = [int](Get-WhinsetStorageValueSafe $document 'ExitCode' -1)
+        RunId = [string](Get-WhinsetStorageValueSafe $document 'RunId' '')
+        RunDirectory = [string](Get-WhinsetStorageValueSafe $document 'RunDirectory' '')
+        RebootRequired = [bool](Get-WhinsetStorageValueSafe $recovery 'RebootRequired' $false)
+        SameBoot = [bool](Get-WhinsetStorageValueSafe $recovery 'SameBoot' $false)
+        RetryCommand = [string](Get-WhinsetStorageValueSafe $recovery 'RetryCommand' '')
+        Pending = $pending
+        HasRun = -not [string]::IsNullOrWhiteSpace([string](Get-WhinsetStorageValueSafe $document 'RunId' ''))
+        Error = [string](Get-WhinsetStorageValueSafe $document 'Error' '')
+        Raw = $document
+    }
+}
+function Get-WhinsetGuiRecoveryGuidance {
+    param([AllowNull()][string]$Text)
+    $value = [string]$Text
+    if ([string]::IsNullOrWhiteSpace($value)) { return '' }
+    if ($value -match '(?i)(schema|version|plan hash|no whinset run|not available|trusted|reconstruct)') {
+        return 'Saved run is incompatible with this Whinset version or its plan snapshot cannot be verified. Do not force a retry: regenerate a fresh plan (Select → Review) and apply it. 历史运行与本版本不兼容或计划快照无法校验时，请勿强制重试，应重新生成计划后执行。'
+    }
+    return ''
+}

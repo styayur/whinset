@@ -1,0 +1,180 @@
+{
+  "Version": "3.0.0-beta.2",
+  "ObservedDate": "2026-12-25",
+  "HostOS": "Microsoft Windows 11 家庭版 中文版 26300",
+  "Engines": {
+    "Windows PowerShell 5.1": {
+      "EngineVersion": "5.1.26100.10248",
+      "Run-Tests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "30 passed; 0 failed",
+        "Passed": 30,
+        "Failed": 0
+      },
+      "Run-WhinsetTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "29 passed; 0 failed; 0 skipped",
+        "Passed": 29,
+        "Failed": 0,
+        "Skipped": 0
+      },
+      "Run-ContractTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Whinset contract tests: 15 passed, 0 failed, 0 skipped.",
+        "Passed": 15,
+        "Failed": 0,
+        "Skipped": 0
+      },
+      "Run-HardeningTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "27 passed; 0 failed; 0 not run",
+        "Passed": 27,
+        "Failed": 0,
+        "NotRun": 0
+      },
+      "Run-ShellTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "13 passed; 0 failed",
+        "Passed": 13,
+        "Failed": 0
+      },
+      "Run-GuiTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Whinset GUI tests: 33 passed, 0 failed, 0 skipped.",
+        "Passed": 33,
+        "Failed": 0,
+        "Skipped": 0
+      },
+      "Run-GenesisSecurityTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "PASS: 20 Genesis security checks; native Windows permissions and UAC NOT RUN; local multi-user isolation is not a product guarantee.",
+        "Passed": 20,
+        "Failed": 0
+      },
+      "Run-ExecutionRegressionTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "18 passed; 0 failed",
+        "Passed": 18,
+        "Failed": 0
+      },
+      "Run-PackageRulesTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 14,
+        "Failed": 0,
+        "SummaryLine": "Passed: 14; Failed: 0"
+      },
+      "Run-GenesisStorageTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "42 passed; 0 failed; Windows-native volume, ACL and installer acceptance not run",
+        "Passed": 42,
+        "Failed": 0
+      },
+      "Run-BetaSecurityTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Beta security tests: 23 passed, 0 failed",
+        "Passed": 23,
+        "Failed": 0
+      },
+      "Run-BetaReliabilityTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Beta reliability tests: 18 passed, 0 failed",
+        "Passed": 18,
+        "Failed": 0
+      }
+    },
+    "PowerShell 7": {
+      "EngineVersion": "7.7.0",
+      "Run-Tests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "30 passed; 0 failed",
+        "Passed": 30,
+        "Failed": 0
+      },
+      "Run-WhinsetTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "29 passed; 0 failed; 0 skipped",
+        "Passed": 29,
+        "Failed": 0,
+        "Skipped": 0
+      },
+      "Run-ContractTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Whinset contract tests: 15 passed, 0 failed, 0 skipped.",
+        "Passed": 15,
+        "Failed": 0,
+        "Skipped": 0
+      },
+      "Run-HardeningTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "27 passed; 0 failed; 0 not run",
+        "Passed": 27,
+        "Failed": 0,
+        "NotRun": 0
+      },
+      "Run-ShellTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "13 passed; 0 failed",
+        "Passed": 13,
+        "Failed": 0
+      },
+      "Run-GuiTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Whinset GUI tests: 33 passed, 0 failed, 0 skipped.",
+        "Passed": 33,
+        "Failed": 0,
+        "Skipped": 0
+      },
+      "Run-GenesisSecurityTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "PASS: 20 Genesis security checks; native Windows permissions and UAC NOT RUN; local multi-user isolation is not a product guarantee.",
+        "Passed": 20,
+        "Failed": 0
+      },
+      "Run-ExecutionRegressionTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "18 passed; 0 failed",
+        "Passed": 18,
+        "Failed": 0
+      },
+      "Run-PackageRulesTests.ps1": {
+        "ExitCode": 0,
+        "Passed": 14,
+        "Failed": 0,
+        "SummaryLine": "Passed: 14; Failed: 0"
+      },
+      "Run-GenesisStorageTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "42 passed; 0 failed; Windows-native volume, ACL and installer acceptance not run",
+        "Passed": 42,
+        "Failed": 0
+      },
+      "Run-BetaSecurityTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Beta security tests: 23 passed, 0 failed",
+        "Passed": 23,
+        "Failed": 0
+      },
+      "Run-BetaReliabilityTests.ps1": {
+        "ExitCode": 0,
+        "SummaryLine": "Beta reliability tests: 18 passed, 0 failed",
+        "Passed": 18,
+        "Failed": 0
+      }
+    }
+  },
+  "StaticAndMetadataChecks": {
+    "PSScriptAnalyzer": {
+      "Version": "1.25.0",
+      "Severity": "Error",
+      "Findings": 0
+    },
+    "PowerShellParseErrors": 0,
+    "CatalogDependencyCycles": 0,
+    "VersionJsonExitCode": 0,
+    "DoctorJsonExitCodeObserved": 0
+  },
+  "NotRunLocally": {
+    "tests/Run-DisposablePackageTest.ps1": "Requires GitHub-hosted disposable runner environment ($env:GITHUB_ACTIONS -eq 'true' and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'); delegated to GitHub Actions CI."
+  },
+  "Notes": "All counts above were observed locally on a real Windows 11 machine (not emulated) with exit code 0 for every listed suite, in a single 24-run dual-engine matrix. Run-GuiTests.ps1 (33/33, up from 26 in beta.1) includes the async-engine static contract: timed-out operations must complete through Complete-WhinsetGuiOperation and can never be silently dropped. Run-BetaReliabilityTests.ps1 (18/18, up from 16) adds transcript-redaction and raw environment-entry round-trip tests. Unit and GUI suites use mocks/temp fixtures and never performed a real package installation or real external download; live GUI acceptance ran against a sandboxed WHINSET_STORAGE_CONFIG target only. PSScriptAnalyzer 1.25.0 -Severity Error re-run on the final tree: 0 findings. Exact-head GitHub Actions results are additionally enforced by test.yml and release.yml."
+}

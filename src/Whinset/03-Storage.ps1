@@ -265,6 +265,18 @@ function Assert-WhinsetStoragePath {
     if ($env:OS -ne 'Windows_NT') { throw 'Storage validation requires Windows; no installation was started.' }
     $letter=$normalized.Substring(0,1)
     if (-not $script:WhinsetValidatedStorageVolumes.ContainsKey($letter)) { $script:WhinsetValidatedStorageVolumes[$letter]=Get-WhinsetStorageVolume -DriveLetter $letter }
+    else {
+        # A hot-swapped or re-formatted volume must not keep passing on the stale
+        # in-process cache; re-read the live volume identity before trusting it.
+        $cached=$script:WhinsetValidatedStorageVolumes[$letter]
+        $live=@()
+        try { $live=@(Get-Volume -DriveLetter $letter -ErrorAction Stop | Where-Object { $_.DriveLetter -eq $letter }) } catch { $live=@() }
+        if ($live.Count -ne 1 -or [string]$live[0].UniqueId -cne [string](Get-WhinsetStorageValue $cached 'VolumeUniqueId' '')) {
+            $fresh=Get-WhinsetStorageVolume -DriveLetter $letter
+            if ([string]$fresh.VolumeUniqueId -cne [string](Get-WhinsetStorageValue $cached 'VolumeUniqueId' '')) { throw "Storage volume identity changed at ${letter}: since the last validation. No drive-letter substitution or C: fallback is allowed; generate a fresh plan." }
+            $script:WhinsetValidatedStorageVolumes[$letter]=$fresh
+        }
+    }
     $cursor=$normalized
     while ($cursor) {
         if (Test-Path -LiteralPath $cursor) {

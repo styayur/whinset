@@ -107,6 +107,57 @@ function Assert-WhinsetFoundationNoLinks {
     }
 }
 
+function Invoke-WhinsetFoundationRedirectCheckedGet {
+    param(
+        [Parameter(Mandatory)][string]$Uri,
+        [Parameter(Mandatory)][string]$OutFile,
+        [int]$TimeoutSeconds = 300
+    )
+    # Pinned hosts plus the GitHub asset CDN; every redirect hop is checked, HTTPS-only.
+    $originHost = ([Uri]$Uri).Host
+    $approvedHosts = @($originHost, 'github.com', 'raw.githubusercontent.com', 'objects.githubusercontent.com') | Select-Object -Unique
+    $currentUri = $Uri
+    for ($hop = 0; $hop -le 5; $hop++) {
+        $request = [Net.HttpWebRequest]::Create($currentUri)
+        $request.Method = 'GET'
+        $request.AllowAutoRedirect = $false
+        $request.Timeout = 60000
+        $request.ReadWriteTimeout = [Math]::Max(60000, [Math]::Min($TimeoutSeconds, 1200) * 1000)
+        $request.KeepAlive = $false
+        $request.UserAgent = 'Whinset/3.0.0-beta.2'
+        $defaultProxy = [Net.WebRequest]::DefaultWebProxy
+        if ($null -ne $defaultProxy) { $request.Proxy = $defaultProxy }
+        $response = $null
+        try {
+            $response = [Net.HttpWebResponse]$request.GetResponse()
+            $stream = $response.GetResponseStream()
+            $target = [IO.File]::Create($OutFile)
+            try { $stream.CopyTo($target) } finally { $target.Dispose(); $stream.Dispose() }
+            return
+        } catch [Net.WebException] {
+            $webEx = $_.Exception
+            $redirect = $null
+            if ($webEx.Response) { $redirect = [Net.HttpWebResponse]$webEx.Response }
+            $status = if ($redirect) { [int]$redirect.StatusCode } else { 0 }
+            if ($redirect -and $status -in @(301, 302, 303, 307, 308)) {
+                $location = [string]$redirect.Headers['Location']
+                $redirect.Close(); $redirect = $null
+                $next = $null
+                if ($location) { try { $next = New-Object Uri([Uri]$currentUri, $location) } catch { $next = $null } }
+                if (-not $next) { throw 'Foundation artifact download returned an invalid redirect Location.' }
+                if ($next.Scheme -ne 'https' -or $next.Host -notin $approvedHosts) { throw "Foundation artifact download redirected to an unapproved endpoint at hop $($hop + 1): $($next.Host)" }
+                $currentUri = $next.AbsoluteUri
+                continue
+            }
+            if ($redirect) { $redirect.Close() }
+            throw
+        } finally {
+            if ($response) { $response.Dispose() }
+        }
+    }
+    throw 'Foundation artifact download exceeded 5 redirect hops.'
+}
+
 function Save-WhinsetFoundationArtifact {
     param([Parameter(Mandatory)]$Artifact, [Parameter(Mandatory)][string]$Directory, [switch]$Offline)
     # Paths are data only; downloads and verification do not execute any file.
@@ -124,7 +175,7 @@ function Save-WhinsetFoundationArtifact {
     $previousTls = [Net.ServicePointManager]::SecurityProtocol
     try {
         if ($PSVersionTable.PSVersion.Major -lt 6) { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
-        Invoke-WebRequest -Uri $Artifact.Url -UseBasicParsing -TimeoutSec 300 -MaximumRedirection 5 -OutFile $temporary -ErrorAction Stop | Out-Null
+        Invoke-WhinsetFoundationRedirectCheckedGet -Uri $Artifact.Url -OutFile $temporary
         if (-not (Test-WhinsetFoundationArtifact -Path $temporary -Artifact $Artifact)) { throw 'Downloaded artifact size or SHA-256 did not match the reviewed pin.' }
         [IO.File]::Move($temporary,$target)
         return $target

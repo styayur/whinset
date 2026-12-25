@@ -215,7 +215,11 @@ function Invoke-Whinset {
                     }
                     $result = Invoke-WhinsetResumeRun -StateRoot $root -RunId $RunId
                     $exitCode = [int]$result.ExitCode
-                    if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value ([ordered]@{ Ok=($exitCode -eq 0); ExitCode=$exitCode; Status=$result.Status; RunId=$result.State.RunId; PlanHash=$result.Plan.PlanHash; State=$result.State; Recovery=(Get-WhinsetRecoveryPlan -State $result.State); RunDirectory=$result.Paths.RunDirectory; LogPath=$result.Paths.EventsPath }) -Depth 60) }
+                    if ($Json) {
+                        $contract = Get-WhinsetContractResult -Summary $result -Plan $result.Plan
+                        $contract.RunId = [string]$result.State.RunId; $contract.PlanHash = [string]$result.Plan.PlanHash; $contract.LogPath = [string]$result.Paths.EventsPath
+                        Write-Output (ConvertTo-WhinsetJson -Value ([ordered]@{ Ok=($exitCode -eq 0); ExitCode=$exitCode; Status=$result.Status; RunId=$result.State.RunId; PlanHash=$result.Plan.PlanHash; Contract=$contract; State=$result.State; Recovery=(Get-WhinsetRecoveryPlan -State $result.State); RunDirectory=$result.Paths.RunDirectory; LogPath=$result.Paths.EventsPath; Error=$result.Error }) -Depth 60)
+                    }
                     else { Write-WhinsetApplyHuman -Result $result }
                 } else {
                     $status = Get-WhinsetStatusObject -StateRoot $root -RunId $RunId
@@ -231,6 +235,14 @@ function Invoke-Whinset {
                         Write-Output ("Retry: {0}" -f $status.Recovery.RetryCommand)
                     }
                 }
+            }
+            'storage' {
+                if ($Retry -or $Package.Count -gt 0 -or $Group.Count -gt 0 -or $DataRoot) { throw 'storage accepts -Topic, -SettingsPath and an inline -Storage object only.' }
+                $storageVerb = if ($Topic) { [string]$Topic } else { 'inspect' }
+                if ($storageVerb -notin @('inspect','validate','save','defaults')) { throw 'storage supports inspect, validate, save and defaults.' }
+                $storageReport = Get-WhinsetStorageEditReport -Verb $storageVerb -Storage $Storage -SettingsDocument $resolvedDesktopSettings -SettingsPath $SettingsPath
+                $exitCode = [int]$storageReport.ExitCode
+                if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $storageReport -Depth 60) } else { Write-WhinsetStorageHuman -Report $storageReport }
             }
             'cancel' {
                 if ($Retry -or $Package.Count -gt 0 -or $Group.Count -gt 0) { throw 'cancel accepts -StateDirectory and -RunId only.' }
@@ -273,7 +285,7 @@ function Invoke-Whinset {
             else { $session.Value.Errors.Add([pscustomobject]@{Time=[DateTimeOffset]::Now.ToString('o');Message=$_.Exception.Message;Stack=[string]$_.ScriptStackTrace;Position=[string]$_.InvocationInfo.PositionMessage;Category=[string]$_.FullyQualifiedErrorId}) }
         }
         if ($commandKey -eq 'doctor') { $exitCode = [int]$script:WhinsetExitCodes.Unhealthy }
-        elseif ($commandKey -in @('help','plan','resolve','apply','recover','genesis','migration','cancel','contract')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
+        elseif ($commandKey -in @('help','plan','resolve','apply','recover','storage','genesis','migration','cancel','contract')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
         else { $exitCode = [int]$script:WhinsetExitCodes.OperationFailed }
         if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value ([ordered]@{ Ok=$false; Command=$commandKey; ExitCode=$exitCode; Error=$_.Exception.Message; ErrorDetails=(ConvertTo-WhinsetErrorDetails -ErrorRecord $_) }) -Depth 12) }
         else { [Console]::Error.WriteLine("whinset: $($_.Exception.Message)") }

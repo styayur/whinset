@@ -8,6 +8,31 @@
 - 验证 Sysinternals Range 续传在断网、ETag 变化、服务器忽略 Range、ZIP 损坏和签名失败分支下的行为。
 - 在干净 Windows 11 与已有软件混合环境验证安装器、原生安装位置与同用户 UAC。
 
+## [3.0.0-beta.2] - 2026-12-25（Prerelease）
+
+### 新增
+
+- **GUI 全异步操作引擎（Consolidation）**：`doctor`、`plan`、`status`、`recover` 检查与存储四类操作全部改为后台子进程执行（400 ms 调度器轮询），窗口全程响应；同类操作重复提交被去重忽略、按类超时终止子进程并如实显示（即使子进程拒绝终止，操作也必定走完成路径：按钮恢复、临时目录清理、结果回调，绝不静默丢弃）、配置/选择变更后丢弃陈旧结果、按钮忙碌态自动禁用恢复；`tests/Run-GuiTests.ps1` 新增引擎结构断言（视图层禁止同步 CLI 调用路径）。
+- **可编辑存储页与 `whinset storage` CLI 动词**：新增 `storage inspect|validate|save|defaults -Json`（帮助主题增至 19 个、Tab 补全与命令白名单同步）；GUI 存储页支持 10 个角色根目录逐项编辑、非系统盘整盘 Re-root、路径形状即时校验、`Validate 校验草稿`（与 plan/apply 同源的实时卷身份规则）、确认后 `Save` 写入生效配置（原子写 + `.bak`，只替换 `Storage` 段，`Selection`/`ArtifactSources` 一律从生效文件重读，陈旧草稿无法覆盖已保存选择）、`Discard` 回退基线与 `Defaults` 载入出厂草稿；`LegacyDataRoot` 旧布局只读展示，绝不静默回退 C 盘，保存后当前计划自动作废。
+- **可操作恢复页（第 5 标签）**：`Re-detect 重新检测` 后台执行只读 `recover -Json`，展示待恢复操作表（Key/状态/失败原因/重启要求）、RunId、`RetryCommand` 与截断原始 JSON；横幅区分 需要重启 / N 个待恢复 / 无需恢复 三种真实状态；`Retry safe recovery` 仅在确认存在可恢复运行且无进行中任务时启用，弹确认框后经与 `apply` 相同的后台运行 + 事件流通道执行 `recover -Retry`；跨版本计划不兼容给出重新 `plan` 指引，不做自动迁移或降级重放。`recover -Retry -Json` 信封补充 `Contract` 与 `Error` 字段，与 `apply` 结果同构。
+- **界面精修（P2）**：主操作按钮统一 `PrimaryBtn`/`WarnBtn` 层级（审阅/执行/保存/安全重试）、关键动作补齐中英工具提示、标签页标题重排为 `1 选择 Select … 5 恢复 Recovery` 与工作流横幅一致、窗口标题更新为 `Whinset — Windows Workspace Provisioning`、Re-root 下拉修复为显示盘符与容量说明（`DisplayMemberPath`）。
+
+### 安装可靠性与安全整改（beta.1 剩余限制定向修复）
+
+- 官方下载重定向改为**逐跳手动跟随**：每跳必须 HTTPS 且在批准主机白名单内、最多 10 跳，非法 `Location` 或越白名单即失败并丢弃部分文件；Foundation 材料抓取新增同规则的 `Invoke-WhinsetFoundationRedirectCheckedGet`（白名单另含 GitHub 资产 CDN）。
+- 断点续传 `Content-Range` 边界核对：`end == start + 响应体长度 - 1` 且 `total > end`，不符即删除 `.partial` 与边车元数据并失败；两条下载成功路径均清理 `.meta.json` 边车残留。
+- PATH 与环境变量写入改为注册表原始值往返（`DoNotExpandEnvironmentNames`）：保留 `%VAR%` 可展开字面量与 `REG_SZ`/`REG_EXPAND_SZ` 类型，超过 32767 字符直接拒绝且不改注册表；应用于用户 PATH 追加、JAVA_HOME 双作用域合并、`install-cli` 与旧引擎 `SetupNewPC.Core.ps1`。
+- 卷身份热插拔防护：`Assert-WhinsetStoragePath` 命中进程内缓存盘符时重读实时 `Get-Volume` 唯一 ID，身份变化即刷新重验、仍不符则报错，不回退 C 盘不做盘符替换。
+- 提权拒绝事件补全：`apply` 在 UAC 被拒绝时无条件向运行目录 `events.jsonl` 追加 `elevation.denied`（含原因与提权操作数），提权通道失败追加 `elevation.failed`。
+- 原始 transcript 脱敏边界收口：旧引擎新增 `Protect-SetupNewPCLogText`（与 Whinset 侧同规则集），`Invoke-Winget` 回显前脱敏，`Stop-Transcript` 后对 transcript 文件执行 UTF-8/UTF-16 识别的原地脱敏重写。
+
+### 测试与文档
+
+- `tests/Run-GuiTests.ps1` 扩至 **33 项**（五阶段标签、异步引擎结构、存储路径形状/整盘改写/草稿 JSON 规范化、双信封解析、恢复报告与不兼容指引、真实 `storage` 动词端到端含缺失卷拒绝与非法输入退出码 2）；`tests/Run-BetaReliabilityTests.ps1` 扩至 **18 项**（transcript 脱敏、原始环境项往返与超长拒绝）。12 套件在 Windows PowerShell 5.1 与 PowerShell 7 双引擎全部通过。
+- 实机 GUI 验收（本机 Windows 11，UIAutomation 驱动，沙盒 `WHINSET_STORAGE_CONFIG` 指针，全程未点击 `Start`、未触发 UAC、未安装软件、真实生效配置逐哈希证明未被改动）：窗口响应、存储草稿拒绝不存在卷、放弃修改、只读恢复检测、后台真实计划生成、合法草稿校验通过、确认保存、保存后计划作废与 `Start` 保持禁用共 19 步（一次连续规范会话全部通过）。
+- 文档：更新 `docs/gui.md`（异步引擎/存储编辑/恢复页全量重写）、`docs/cli.md`（`storage` 动词与 `recover -Retry` 契约）、`docs/install-reliability.md`（整改表与剩余限制重排）、`docs/interface-contract.md`、`docs/security-model.md`、README 双语与 `index.html`；新增 `docs/releases/v3.0.0-beta.2.md` 与验收矩阵 `docs/acceptance/windows-v3.0.0-beta.2.json`。
+- 版本标识：`WhinsetVersion`、UserAgent×2、`CatalogVersion`、Foundation `Version` 更新为 `3.0.0-beta.2`（模块清单 `ModuleVersion` 保持 `3.0.0`）；稳定版 Latest 仍为 `v2.6.0`，预发布 `StableEligible=false`；GUI 真实安装/UAC 点击/干净机/重启续跑/热插拔换卷等项如实标记 `NOT RUN`。
+
 ## [3.0.0-beta.1] - 2026-12-25（Prerelease）
 
 ### 新增
