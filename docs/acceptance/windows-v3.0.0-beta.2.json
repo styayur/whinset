@@ -1,0 +1,91 @@
+{
+  "Release": "v3.0.0-beta.2",
+  "StableEligible": false,
+  "PolicyNote": "Prerelease Consolidation (beta.2). StableEligible is false by policy: this is a public Prerelease and must not become Latest (Latest remains v2.6.0). PASS entries are backed by observed dual-engine local runs on Windows 11 and live UIAutomation GUI observations against a sandboxed settings target (WHINSET_STORAGE_CONFIG); the daily-driver live settings file hash was verified unchanged after the run. Real-installer execution through the GUI, UAC accept/deny prompts, clean-machine end-to-end installs, saving storage settings to the live default config, physical hot-plug volume revalidation, network-interruption/reboot recovery and Authenticode signing remain NOT RUN.",
+  "Checks": [
+    {
+      "Id": "P1",
+      "Name": "Windows PowerShell 5.1 suites: Run-Tests (30), Run-WhinsetTests (29), Run-ContractTests (15), Run-HardeningTests (27), Run-ShellTests (13), Run-GuiTests (33), Run-GenesisSecurityTests (20), Run-ExecutionRegressionTests (18), Run-PackageRulesTests (14), Run-GenesisStorageTests (42), Run-BetaSecurityTests (23), Run-BetaReliabilityTests (18) — all exit 0, 0 failed",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.2/test-results.json"
+    },
+    {
+      "Id": "P2",
+      "Name": "PowerShell 7.7.0 suites: same 12 suites as P1 — all exit 0, 0 failed",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.2/test-results.json"
+    },
+    {
+      "Id": "S1",
+      "Name": "Beta security tests: Run-BetaSecurityTests.ps1 (23 passed on PS 5.1 and PS 7, unchanged from beta.1) and PSScriptAnalyzer 1.25.0 Severity Error = 0 findings; beta.2 adds transcript redaction coverage to Run-BetaReliabilityTests (Protect-SetupNewPCLogText credential shapes)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.2/test-results.json"
+    },
+    {
+      "Id": "R1",
+      "Name": "Install reliability tests: Run-BetaReliabilityTests.ps1 (18 passed on PS 5.1 and PS 7; beta.2 adds raw environment entry round-trip/oversize-guard and legacy transcript redaction tests; per-hop redirect and Content-Range behavior covered by code review with existing download regression suites, no production allowlist test seams added)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.2/test-results.json"
+    },
+    {
+      "Id": "G1",
+      "Name": "GUI tests: Run-GuiTests.ps1 (33 passed, 0 failed, 0 skipped on PS 5.1 STA and PS 7 STA; includes async engine static contract — no blocking helper, per-kind dedup, timeout always completes via Complete-WhinsetGuiOperation with no silent drop path — storage draft/report models, recover report model and storage CLI envelopes)",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.2/test-results.json"
+    },
+    {
+      "Id": "G2",
+      "Name": "Live GUI on Windows 11 via UIAutomation (sandboxed settings target, Start never clicked): non-blocking doctor ready, storage inspect target, draft path apply with dirty gating, real rejection of nonexistent volume Q: by live MSFT_Volume identity (no C: fallback), draft discard, recovery re-detect showing real Reboot-required banner, background plan generation (Catalog 3.0.0-beta.2), valid draft validated, save confirmation dialog answered Yes, storage save applied to sandbox target with .bak kept, plan invalidated after save, Start gated until re-review, window closed cleanly, live settings.json SHA-256 unchanged",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-beta.2/live-gui-beta.md"
+    },
+    {
+      "Id": "W1",
+      "Name": "Real package installation (apply) initiated from the GUI Start button (actual download and install of packages)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W2",
+      "Name": "Real same-user UAC accept and deny prompt clicks triggered via GUI elevated apply, including the end-to-end unconditional elevation.denied run-record event added in beta.2",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W3",
+      "Name": "Clean-machine Windows 11 end-to-end provisioning (GUI and fresh ZIP bootstrap on a machine without dev tools)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W4",
+      "Name": "GUI storage save applied to the machine's daily-driver live settings file (verified only against a sandboxed WHINSET_STORAGE_CONFIG target; live settings hash confirmed unchanged)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W5",
+      "Name": "Real reboot continuation (3010 -> recover -Retry), network interruption/resume recovery, and installer interruption recovery on real installs (host has a pending reboot; it was not performed)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W6",
+      "Name": "Authenticode code signing of Whinset scripts and the release ZIP (unsigned prerelease)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W7",
+      "Name": "Physical volume hot-plug/volume-swap revalidation of cached volume identity (code path reviewed in beta.2; requires physically swapping disks)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W8",
+      "Name": "Reproducible network tests for per-hop redirect rejection and Content-Range boundary refusal (would require a real/mocked redirect server or a test seam in the production allowlist; final files remain covered by pinned SHA-256)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    }
+  ]
+}

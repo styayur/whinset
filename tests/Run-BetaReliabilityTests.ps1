@@ -348,6 +348,44 @@ try {
             Assert $threw "Unsafe URL accepted: $bad"
         }
     }
+    Test 'Legacy transcript redaction mirrors credential shapes before raw log persistence' {
+        $sample = @(
+            'Authorization: Bearer abc123.def456',
+            'password=hunter2 secret: "s3cr3t" api_key=AKIAABCDEFGHIJKLMNOP',
+            '{"token":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5NLg"}',
+            'ghp_abcdefghijklmnopqrstuvwxyz0123456789 github_pat_11aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa sk-abcdefghijklmnopqrstuvwx'
+        ) -join [Environment]::NewLine
+        $clean = Protect-SetupNewPCLogText -Text $sample
+        foreach ($secret in @('hunter2','s3cr3t','AKIAABCDEFGHIJKLMNOP','dozjgNryP4J3jVmNHl0w5NLg','ghp_abcdefghijklmnopqrstuvwxyz','github_pat_11aaaa','sk-abcdefghijklmnopqrstuvwx','abc123.def456')) {
+            Assert (-not $clean.Contains($secret)) "Secret survived SetupNewPC redaction: $secret"
+        }
+        Assert ($clean.Contains('[REDACTED]')) 'Expected redaction marker'
+        $benign = 'winget install 7zip.7zip --silent; D:\\apps kept'
+        Assert ((Protect-SetupNewPCLogText -Text $benign) -ceq $benign) 'Benign text must pass through unchanged'
+        Assert ([string]::IsNullOrEmpty((Protect-SetupNewPCLogText -Text $null)))
+    }
+
+    Test 'Raw environment entries keep expandable tokens and value kind; oversized writes are refused' {
+        Reject { Set-WhinsetRawEnvironmentEntry -Scope User -Name 'WHINSET_TEST_OVERSIZED' -Value ('a' * 32768) } '*32767*'
+        if ($env:OS -ne 'Windows_NT') { return }
+        $name = 'WHINSET_REL_TEST_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+        try {
+            Set-WhinsetRawEnvironmentEntry -Scope User -Name $name -Value '%USERPROFILE%\\tools' -Kind ExpandString
+            $raw = Get-WhinsetRawEnvironmentEntry -Scope User -Name $name
+            Assert ($raw.Value -ceq '%USERPROFILE%\\tools') "Expandable token was expanded on read: $($raw.Value)"
+            Assert ($raw.Kind -eq 'ExpandString') "REG_EXPAND_SZ kind lost: $($raw.Kind)"
+            Set-WhinsetRawEnvironmentEntry -Scope User -Name $name -Value 'C:\\literal\\path' -Kind String
+            $raw2 = Get-WhinsetRawEnvironmentEntry -Scope User -Name $name
+            Assert ($raw2.Kind -eq 'String' -and $raw2.Value -ceq 'C:\\literal\\path') "REG_SZ round-trip broken: $($raw2.Kind)/$($raw2.Value)"
+        } finally {
+            $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]::Default)
+            try {
+                $envKey = $baseKey.OpenSubKey('Environment', $true)
+                if ($envKey) { try { $envKey.DeleteValue($name, $false) } finally { $envKey.Close() } }
+            } finally { $baseKey.Close() }
+        }
+    }
+
 } finally {
     $script:mockMode = 'default'
     if (Test-Path -LiteralPath $testRoot) { Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue }

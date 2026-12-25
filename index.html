@@ -57,28 +57,29 @@ figcaption{font-size:13px;color:#6B7280;margin-top:8px}
 
     <div class="card">
       <span class="tag beta">Beta · Prerelease 预发布（非 Latest）</span>
-      <h2>Whinset v3.0.0-beta.1 — Orchestration</h2>
-      <p class="muted">3.0 路线第三个公开预发布（前序为 alpha.1 Manifestation）。<strong>不会取代 v2.6.0 Latest。</strong></p>
+      <h2>Whinset v3.0.0-beta.2 — Consolidation</h2>
+      <p class="muted">3.0 路线第四个公开预发布（前序为 beta.1 Orchestration）。<strong>不会取代 v2.6.0 Latest。</strong></p>
       <ul>
-        <li>原生 WPF 四阶段图形界面：选择 Select → 审阅 Review → 执行 Execute → 结果 Result</li>
-        <li>软件筛选、可复现预设导出（纯数据，不自动执行）、只读恢复检查与契约结果导出</li>
-        <li>安装可靠性修复、日志/事件凭据脱敏、提权引擎快照哈希校验、Agent 自动化文档与配置 JSON Schema</li>
-        <li>发布资产：<code>Whinset-v3.0.0-beta.1-windows.zip</code>、<code>beatwin.txt</code>、<code>SHA256SUMS.txt</code>、<code>acceptance-matrix.json</code>（无独立 <code>.ps1</code> 发布资产）</li>
+        <li>GUI 全部 CLI 调用改为后台子进程异步引擎：不阻塞界面、按类去重、超时如实终止并显示，计划随配置/选择变更自动作废</li>
+        <li>Storage 页可编辑：草稿校验与 plan/apply 同源（实时卷身份、绝不静默回退 C 盘），确认后仅替换 Storage 段、原子写入保留 <code>.bak</code></li>
+        <li>独立恢复 Recovery 页：只读重测待恢复项与重启要求，确认后同版本 <code>recover -Retry</code>；CLI 新增 <code>storage</code> 动词</li>
+        <li>可靠性整改：逐跳重定向白名单、Content-Range 边界、边车清理、原始 PATH 写入防护、卷热插拔重验、无条件 <code>elevation.denied</code> 事件、transcript 脱敏</li>
+        <li>发布资产：<code>Whinset-v3.0.0-beta.2-windows.zip</code>、<code>beatwin.txt</code>、<code>SHA256SUMS.txt</code>、<code>acceptance-matrix.json</code>（无独立 <code>.ps1</code> 发布资产）</li>
       </ul>
-      <a class="btn" href="https://github.com/styayur/whinset/releases/download/v3.0.0-beta.1/Whinset-v3.0.0-beta.1-windows.zip">下载 Beta ZIP</a>
-      <a class="btn secondary" href="https://github.com/styayur/whinset/releases/tag/v3.0.0-beta.1">Beta 发布页与说明</a>
-      <p class="muted">启动 GUI：解压后双击 <code>Whinset-GUI.cmd</code>。脚本与 ZIP <strong>未做 Authenticode 代码签名</strong>。GUI 内真实安装、真实 UAC 弹窗点击、干净机端到端安装与重启续跑在验收矩阵中如实标记为 <code>NOT RUN</code>。</p>
+      <a class="btn" href="https://github.com/styayur/whinset/releases/download/v3.0.0-beta.2/Whinset-v3.0.0-beta.2-windows.zip">下载 Beta ZIP</a>
+      <a class="btn secondary" href="https://github.com/styayur/whinset/releases/tag/v3.0.0-beta.2">Beta 发布页与说明</a>
+      <p class="muted">启动 GUI：解压后双击 <code>Whinset-GUI.cmd</code>。脚本与 ZIP <strong>未做 Authenticode 代码签名</strong>。GUI 内真实安装、真实 UAC 弹窗点击、干净机端到端安装、日常生效配置的存储保存、卷热插拔重验与重启续跑在验收矩阵中如实标记为 <code>NOT RUN</code>。</p>
     </div>
   </div>
 
   <section>
-    <h2>真实界面（v3.0.0-beta.1 实机截取）</h2>
+    <h2>真实界面（v3.0.0-beta.2 实机截取）</h2>
     <p class="muted">以下截图来自真实 Windows 11 运行窗口（UIAutomation 驱动截取，非设计稿）；实机验证过程未点击 Start、未发起真实安装。</p>
     <div class="shot">
-      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.1/docs/assets/gui-beta-select.png" alt="Whinset beta 选择页"><figcaption>1 选择 Select：默认六项、筛选与搜索</figcaption></figure>
-      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.1/docs/assets/gui-beta-review.png" alt="Whinset beta 审阅页"><figcaption>2 审阅 Review：计划哈希、操作与安装位置</figcaption></figure>
-      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.1/docs/assets/gui-beta-execute.png" alt="Whinset beta 执行页"><figcaption>3 执行 Execute：审阅后就绪（不确定进度，不伪造百分比）</figcaption></figure>
-      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.1/docs/assets/gui-beta-result.png" alt="Whinset beta 结果页"><figcaption>4 结果 Result：未运行时的诚实初始状态</figcaption></figure>
+      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.2/docs/assets/gui-beta2-storage.png" alt="Whinset beta.2 存储页"><figcaption>Storage 存储：草稿编辑与同源校验（不存在卷被实时拒绝，绝不回退 C 盘）</figcaption></figure>
+      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.2/docs/assets/gui-beta2-recovery.png" alt="Whinset beta.2 恢复页"><figcaption>5 恢复 Recovery：真实 Reboot required 横幅与门控重试</figcaption></figure>
+      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.2/docs/assets/gui-beta2-review.png" alt="Whinset beta.2 审阅页"><figcaption>2 审阅 Review：后台计划（PlanHash、目录版本、提权与逐项计数）</figcaption></figure>
+      <figure><img src="https://raw.githubusercontent.com/styayur/whinset/v3.0.0-beta.2/docs/assets/gui-beta2-select.png" alt="Whinset beta.2 选择页"><figcaption>1 选择 Select：默认六项、筛选与搜索（筛选不丢勾选）</figcaption></figure>
     </div>
   </section>
 
@@ -86,8 +87,8 @@ figcaption{font-size:13px;color:#6B7280;margin-top:8px}
     <h2>快速入口</h2>
     <ul>
       <li>稳定版使用指南（v2.6.0）：<a href="https://github.com/styayur/whinset/blob/v2.6.0/README.md">README</a> · <a href="https://github.com/styayur/whinset/blob/v2.6.0/README.zh-CN.md">中文说明</a></li>
-      <li>Beta 图形界面指南：<a href="https://github.com/styayur/whinset/blob/v3.0.0-beta.1/docs/gui.md">docs/gui.md</a></li>
-      <li>安装可靠性审计：<a href="https://github.com/styayur/whinset/blob/v3.0.0-beta.1/docs/install-reliability.md">docs/install-reliability.md</a> · Agent 自动化：<a href="https://github.com/styayur/whinset/blob/v3.0.0-beta.1/docs/agent-automation.md">docs/agent-automation.md</a></li>
+      <li>Beta 图形界面指南：<a href="https://github.com/styayur/whinset/blob/v3.0.0-beta.2/docs/gui.md">docs/gui.md</a></li>
+      <li>安装可靠性审计：<a href="https://github.com/styayur/whinset/blob/v3.0.0-beta.2/docs/install-reliability.md">docs/install-reliability.md</a> · Agent 自动化：<a href="https://github.com/styayur/whinset/blob/v3.0.0-beta.2/docs/agent-automation.md">docs/agent-automation.md</a></li>
       <li>源码与全部 Release：<a href="https://github.com/styayur/whinset">github.com/styayur/whinset</a></li>
     </ul>
   </section>

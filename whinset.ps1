@@ -11,7 +11,7 @@ param(
     [ArgumentCompleter({
         param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters)
         $word = if ($null -eq $wordToComplete) { '' } else { [string]$wordToComplete }
-        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','install-cli','version','foundation','update','genesis','migration','cancel','contract')) {
+        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','storage','install-cli','version','foundation','update','genesis','migration','cancel','contract')) {
             if (-not $word -or $candidate -like "$word*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) }
         }
     })]

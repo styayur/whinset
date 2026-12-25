@@ -308,7 +308,7 @@ try {
         }
     }
 
-    Test 'Four-stage workflow tabs are ordered Select, Review, Execute, Result with ContractGrid on Result' {
+    Test 'Five workflow tabs are ordered Select, Review, Execute, Result, Recovery with honest initial banners' {
         if (-not $script:isWindowsHost) { Skip-Test 'WPF requires Windows' }
         if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { Skip-Test 'XamlReader.Load requires an STA thread' }
         Add-Type -AssemblyName WindowsBase, PresentationFramework, PresentationCore
@@ -317,9 +317,15 @@ try {
         $tabs = $window.FindName('MainTabs')
         Assert ($null -ne $tabs) 'MainTabs missing'
         $headers = @($tabs.Items | ForEach-Object { [string]$_.Header })
-        Assert ($headers[0] -like '1 *Select*' -and $headers[1] -like '2 *Review*' -and $headers[2] -like '3 *Execute*' -and $headers[3] -like '4 *Result*') "Unexpected four-stage headers: $($headers -join ' | ')"
+        Assert ($headers.Count -eq 8) "Expected 8 tabs, found $($headers.Count)"
+        Assert ($headers[0] -like '1 *Select*' -and $headers[1] -like '2 *Review*' -and $headers[2] -like '3 *Execute*' -and $headers[3] -like '4 *Result*' -and $headers[4] -like '5 *Recovery*') "Unexpected five-stage headers: $($headers -join ' | ')"
+        Assert ($headers[5] -like '*Overview*' -and $headers[6] -like '*Storage*' -and $headers[7] -like '*Settings*') "Auxiliary tabs changed order: $($headers -join ' | ')"
         $resultText = [string]$window.FindName('ResultBannerText').Text
         Assert ($resultText -match 'Not run' -and $resultText -match '尚未执行') "Initial Result banner must be honest: $resultText"
+        $recoveryText = [string]$window.FindName('RecoveryBannerText').Text
+        Assert ($recoveryText -match 'Not checked' -and $recoveryText -match '尚未检测') "Initial Recovery banner must be honest: $recoveryText"
+        Assert (-not $window.FindName('RecoverRetryBtn').IsEnabled) 'Retry must start disabled until a run is detected'
+        Assert (-not $window.FindName('StorageSaveBtn').IsEnabled) 'Storage save must start disabled until the draft is dirty'
         Assert ($window.FindName('ContractGrid').Parent.Parent.Tag -ne 'Execute')
         $execPanel = $window.FindName('RunProgressBar')
         Assert ($execPanel.IsIndeterminate) 'Progress bar must be indeterminate (never fabricate percent)'
@@ -368,6 +374,147 @@ try {
         Assert ($back.ExitCode -eq 1 -and @($back.Items).Count -eq 2 -and $back.Counts.Verified -eq 1)
         $cs0 = Get-WhinsetGuiContractSummary -Items @() -ExitCode 3 -Status 'Canceled'
         Assert ($cs0.Cancelled -and -not $cs0.Ok)
+    }
+
+    Test 'GUI view drives every CLI verb through the background engine without blocking the dispatcher' {
+        $viewText = Get-Content -LiteralPath $viewPath -Raw -Encoding UTF8
+        Assert ($viewText -notmatch 'Invoke-WhinsetCliSync') 'Synchronous blocking CLI helper must be removed from the view'
+        Assert ($viewText -notmatch 'Start-Process.*-Wait') 'View must not wait on child processes synchronously'
+        foreach ($token in @('Start-WhinsetGuiOperation','Complete-WhinsetGuiOperation','Invalidate-WhinsetGuiOperations','WaitForExit(2000)','Stale')) {
+            Assert ($viewText.Contains($token)) "Async engine token missing from view: $token"
+        }
+        Assert ($viewText.Contains("`$op.Outcome = 'timeout'")) 'Timeout outcome marker missing from view'
+        Assert (-not $viewText.Contains('$op.Done = $true; $script:Ops = @($script:Ops | Where-Object { $_ -ne $op }); continue')) 'Timed-out operations must complete through Complete-WhinsetGuiOperation, never be dropped silently'
+        Assert ($viewText -match 'Invalidate-WhinsetGuiPlan') 'Plan invalidation hook missing'
+        foreach ($verb in @("'plan'","'doctor'","'status'","'cancel'","'recover'","'storage'","'version'")) {
+            Assert ($viewText.Contains($verb.Trim("'"))) "View never references the $verb verb"
+        }
+    }
+
+    Test 'Storage path shape validator enforces absolute managed paths' {
+        Assert (Test-WhinsetGuiStoragePathShape -Path 'D:\Whinset\Apps').Ok 'Normal path should pass'
+        Assert (-not (Test-WhinsetGuiStoragePathShape -Path 'D:\').Ok) 'Bare drive root must be rejected'
+        Assert (-not (Test-WhinsetGuiStoragePathShape -Path 'relative\apps').Ok) 'Relative path must be rejected'
+        Assert (-not (Test-WhinsetGuiStoragePathShape -Path 'D:\Whinset\..\evil').Ok) 'Traversal must be rejected'
+        Assert (-not (Test-WhinsetGuiStoragePathShape -Path 'D:\bad<>name').Ok) 'Invalid characters must be rejected'
+        Assert (-not (Test-WhinsetGuiStoragePathShape -Path '').Ok) 'Empty path must be rejected'
+        Assert (-not (Test-WhinsetGuiStoragePathShape -Path ('D:\' + ('x' * 300))).Ok) 'Overlong path must be rejected'
+    }
+
+    Test 'Re-rooting the storage draft replaces only drive letters and keeps subpaths' {
+        $roots = @{ Apps = 'D:\Whinset\Apps'; State = 'E:\WhinsetState'; Odd = 'subpath' }
+        $updated = Set-WhinsetGuiStorageRootsDrive -Roots $roots -Letter 'F:'
+        Assert ($updated.Apps -eq 'F:\Whinset\Apps') "Apps re-root: $($updated.Apps)"
+        Assert ($updated.State -eq 'F:\WhinsetState') "State re-root: $($updated.State)"
+        Assert ($updated.Odd -eq 'subpath') 'Non-absolute values must stay untouched'
+        Assert-Throws { Set-WhinsetGuiStorageRootsDrive -Roots $roots -Letter '??' } '*single A-Z letter*'
+    }
+
+    Test 'Storage draft JSON requires all ten roles, omits absent selection and never carries bindings' {
+        $roles = @('Apps','Runtime','Tools','Data','Cache','Temp','Projects','State','Artifacts','Cli')
+        Assert-Throws { New-WhinsetGuiStorageDraftJson -Roots @{ Apps = 'D:\Whinset\Apps' } -DestinationPath (Join-Path $testRoot 'draft-missing.json') } '*Missing draft path for role*'
+        $full = @{}
+        foreach ($role in $roles) { $full[$role] = 'D:\Whinset\' + $role }
+        $base = '{"SchemaVersion":1,"Selection":{"Packages":["Git"]},"Storage":{"Layout":"SplitRoots","Roots":{"Apps":"D:\\Whinset\\Apps"},"Policy":{"UvLinkMode":"auto","SystemInstallExceptions":[],"ProtectedPaths":[]}}}' | ConvertFrom-Json
+        $dest = Join-Path $testRoot 'draft-full.json'
+        $written = New-WhinsetGuiStorageDraftJson -Roots $full -BaseDocument $base -DestinationPath $dest
+        Assert ($written -eq [IO.Path]::GetFullPath($dest)) 'Draft should be written to the resolved destination'
+        $bytes = [IO.File]::ReadAllBytes($dest)
+        Assert (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) 'Draft must be UTF-8 without BOM'
+        $doc = (Get-Content -LiteralPath $dest -Raw -Encoding UTF8) | ConvertFrom-Json
+        Assert ($doc.SchemaVersion -eq 1 -and $doc.Storage.Layout -eq 'SplitRoots') 'Draft schema/layout'
+        Assert (@($doc.Storage.Roots.PSObject.Properties).Count -eq 10) 'Draft must carry all ten role roots'
+        Assert ([string]$doc.Storage.Roots.Cli -eq 'D:\Whinset\Cli') 'Draft role value mismatch'
+        Assert (@($doc.Selection.Packages)[0] -eq 'Git') 'Draft must preserve the base selection'
+        Assert (@($doc.Storage.Bindings).Count -eq 0) 'Draft must never carry stale bindings'
+        $noSelDest = Join-Path $testRoot 'draft-nosel.json'
+        [void](New-WhinsetGuiStorageDraftJson -Roots $full -DestinationPath $noSelDest)
+        $doc2 = (Get-Content -LiteralPath $noSelDest -Raw -Encoding UTF8) | ConvertFrom-Json
+        Assert ($doc2.PSObject.Properties.Name -contains 'Selection') 'Draft must always carry a Selection block for CLI schema resolution'
+        Assert (@($doc2.Selection.Packages).Count -eq 0 -and $doc2.Selection.PythonVersion -eq '3.15') 'Absent base selection normalizes to an explicit empty package list with defaults'
+    }
+
+    Test 'Storage report model parses the report envelope and the outer CLI error envelope' {
+        $reportJson = '{"Version":"3.0.0","Command":"storage","Action":"inspect","Ok":true,"ExitCode":0,"TargetPath":"D:\\WhinsetState\\settings.json","TargetSource":"SavedSettings","TargetExists":true,"SavedReadable":true,"Editable":true,"Layout":"SplitRoots","Storage":{"Roots":{"Apps":"D:\\Whinset\\Apps","State":"D:\\WhinsetState"}},"VolumesVerified":true,"Issues":[],"Notes":[]}'
+        $r = Convert-WhinsetGuiStorageReport -Json $reportJson
+        Assert ($r.Ok -and $r.Editable -and $r.VolumesVerified -and $r.Action -eq 'inspect') 'Report fields'
+        Assert ($r.TargetSource -eq 'SavedSettings' -and $r.TargetExists) 'Target fields'
+        Assert (@($r.Rows).Count -eq 2) "Rows should map each root, got $(@($r.Rows).Count)"
+        $errJson = '{"Ok":false,"Command":"storage","ExitCode":2,"Error":"storage supports inspect, validate, save and defaults."}'
+        $e = Convert-WhinsetGuiStorageReport -Json $errJson
+        Assert (-not $e.Ok -and $e.ExitCode -eq 2 -and $e.Error -like '*supports inspect*') 'Outer envelope'
+        $issueOnly = '{"Ok":false,"Action":"validate","ExitCode":2,"Issues":["Only SplitRoots storage can be validated or saved here."]}'
+        $i = Convert-WhinsetGuiStorageReport -Json $issueOnly
+        Assert (-not $i.Ok -and $i.Error -like '*SplitRoots*') 'Issue-only failure must surface as Error'
+    }
+
+    Test 'Recover report model exposes pending operations, reboot gates and incompatibility guidance' {
+        $json = '{"Ok":false,"ExitCode":3010,"RunId":"r9","RunDirectory":"D:\\WhinsetState\\runs\\r9","Recovery":{"RebootRequired":true,"SameBoot":true,"RetryCommand":"whinset recover -Retry","PendingOperations":[{"Name":"Git","Status":"Pending","Privilege":"Admin","Error":"","Recovery":{"Class":"Reboot"}}]},"State":{},"Error":"restart required"}'
+        $rep = Convert-WhinsetGuiRecoverReport -Json $json
+        Assert ($rep.HasRun -and $rep.RebootRequired -and $rep.SameBoot -and $rep.RetryCommand -eq 'whinset recover -Retry') 'Recovery gates'
+        Assert ($rep.RunDirectory -eq 'D:\WhinsetState\runs\r9') 'Run directory'
+        Assert (@($rep.Pending).Count -eq 1 -and $rep.Pending[0].RecoveryClass -eq 'Reboot') 'Pending rows'
+        $empty = Convert-WhinsetGuiRecoverReport -Json '{"Ok":true,"ExitCode":0,"Recovery":{"RebootRequired":false,"PendingOperations":[]}}'
+        Assert (-not $empty.HasRun -and @($empty.Pending).Count -eq 0) 'No-run document'
+        Assert ((Get-WhinsetGuiRecoveryGuidance -Text 'Saved plan hash cannot be verified').Length -gt 0) 'Incompatible run must advise a fresh plan'
+        Assert ((Get-WhinsetGuiRecoveryGuidance -Text 'transient network failure') -eq '') 'Transient failures must not claim incompatibility'
+    }
+
+    Test 'storage CLI verb returns report envelopes for inspect, defaults, validate drafts and bad input' {
+        if (-not $script:isWindowsHost) { Skip-Test 'CLI child process requires Windows host in this suite' }
+        $stateRoot = Join-Path $testRoot ('storage-state-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null
+        $previousState = $env:WHINSET_STATE_ROOT
+        $previousConfig = $env:WHINSET_STORAGE_CONFIG
+        try {
+            $env:WHINSET_STATE_ROOT = $stateRoot
+            $env:WHINSET_STORAGE_CONFIG = Join-Path $stateRoot 'settings.json'
+            $hostExe = (Get-Process -Id $PID).Path
+            function Invoke-StorageVerb([string[]]$CliArgs, [string]$Tag) {
+                $outPath = Join-Path $stateRoot ("$Tag-out.txt")
+                $errPath = Join-Path $stateRoot ("$Tag-err.txt")
+                $argString = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $root 'whinset.ps1') + '" ' + ($CliArgs -join ' ')
+                $proc = Start-Process -FilePath $hostExe -ArgumentList $argString -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+                $out = [IO.File]::ReadAllText($outPath, [Text.Encoding]::UTF8)
+                return @{ Exit = [int]$proc.ExitCode; Document = (ConvertFrom-WhinsetGuiJson -Text $out) }
+            }
+            $inspect = Invoke-StorageVerb @('storage','inspect','-Json') 'inspect'
+            Assert ($inspect.Document.Command -eq 'storage' -and $inspect.Document.Action -eq 'inspect') "inspect envelope: $($inspect.Document | Out-String)"
+            Assert (([IO.Path]::GetFullPath($inspect.Document.TargetPath) -ieq [IO.Path]::GetFullPath($env:WHINSET_STORAGE_CONFIG)) -and $inspect.Document.TargetSource -eq 'Environment' -and -not $inspect.Document.TargetExists) "inspect must follow the WHINSET_STORAGE_CONFIG pointer: $($inspect.Document.TargetPath)"
+            $defaults = Invoke-StorageVerb @('storage','defaults','-Json') 'defaults'
+            Assert ($defaults.Document.Ok -and @($defaults.Document.Storage.Roots.PSObject.Properties).Count -eq 10) 'defaults must return ten role roots'
+            $legacyDraft = Join-Path $stateRoot 'legacy-draft.json'
+            $legacyRoots = [ordered]@{
+                Apps = 'D:\OldWhinset\Programs'; Runtime = 'D:\OldWhinset\Runtime'; Tools = 'D:\OldWhinset\Tools'
+                Data = 'D:\OldWhinset\Data'; Cache = 'D:\OldWhinset\Cache'; Temp = 'D:\OldWhinset\Temp'
+                Projects = 'D:\OldWhinset\Projects'; State = 'D:\OldWhinset\State'
+                Artifacts = 'D:\OldWhinset\Cache\whinset\artifacts'; Cli = 'D:\OldWhinset\Whinset'
+            }
+            $legacyDoc = [ordered]@{
+                SchemaVersion = 1
+                Selection = [ordered]@{ Packages = @('Git'); PythonVersion = '3.15'; ConfigureEnvironment = $true; SkipCondaInit = $true }
+                Storage = [ordered]@{ SchemaVersion = 1; Layout = 'LegacyDataRoot'; LegacyDataRoot = 'D:\OldWhinset'; Roots = $legacyRoots; Bindings = @() }
+            }
+            Write-TestUtf8 $legacyDraft ($legacyDoc | ConvertTo-Json -Depth 8)
+            $legacy = Invoke-StorageVerb @('storage','validate','-SettingsPath', ('"' + $legacyDraft + '"'), '-Json') 'legacy'
+            Assert (-not $legacy.Document.Ok -and (($legacy.Document.Issues -join ' ') -like '*Only SplitRoots storage*')) "legacy draft must be refused via issues: $($legacy.Document | Out-String)"
+            $badDraft = Join-Path $stateRoot 'badvol-draft.json'
+            $badRoots = [ordered]@{}
+            foreach ($role in @('Apps','Runtime','Tools','Data','Cache','Temp','Projects','State','Artifacts','Cli')) { $badRoots[$role] = 'Q:\NoSuchVolume\' + $role }
+            $badDoc = [ordered]@{
+                SchemaVersion = 1
+                Selection = [ordered]@{ Packages = @('Git'); PythonVersion = '3.15'; ConfigureEnvironment = $true; SkipCondaInit = $true }
+                Storage = [ordered]@{ SchemaVersion = 1; Layout = 'SplitRoots'; Roots = $badRoots; Bindings = @() }
+            }
+            Write-TestUtf8 $badDraft ($badDoc | ConvertTo-Json -Depth 8)
+            $badvol = Invoke-StorageVerb @('storage','validate','-SettingsPath', ('"' + $badDraft + '"'), '-Json') 'badvol'
+            Assert (-not $badvol.Document.Ok -and @($badvol.Document.Issues).Count -ge 1 -and $badvol.Document.ExitCode -eq 2) "missing volume draft must fail live rebinding: $($badvol.Document | Out-String)"
+            $badVerb = Invoke-StorageVerb @('storage','destroy','-Json') 'badverb'
+            Assert ($badVerb.Exit -eq 2 -and -not $badVerb.Document.Ok -and $badVerb.Document.Error -like '*supports inspect*') 'unknown storage verb must exit 2 with an error envelope'
+        } finally {
+            $env:WHINSET_STATE_ROOT = $previousState
+            $env:WHINSET_STORAGE_CONFIG = $previousConfig
+        }
     }
 
 } finally {

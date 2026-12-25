@@ -222,12 +222,14 @@ function Install-WhinsetCli {
             throw
         }
     }
-    $priorPath = [Environment]::GetEnvironmentVariable('Path','User')
+    $priorPathEntry = Get-WhinsetRawEnvironmentEntry -Scope User -Name Path
+    $priorPath = [string]$priorPathEntry.Value
+    $pathKind = if ($priorPathEntry.Kind -in @('String','ExpandString')) { $priorPathEntry.Kind } else { 'ExpandString' }
     $entries = @($priorPath -split ';' | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') })
     $pathAdded = $false
     if ($env:WHINSET_SKIP_PATH_UPDATE -ne '1' -and -not ($entries | Where-Object { $_ -ieq $current.TrimEnd('\') })) {
         $entries += $current.TrimEnd('\')
-        [Environment]::SetEnvironmentVariable('Path',($entries -join ';'),'User')
+        Set-WhinsetRawEnvironmentEntry -Scope User -Name Path -Value ($entries -join ';') -Kind $pathKind
         $pathAdded = $true
     }
     return [pscustomobject][ordered]@{ Ok=$true; InstallRoot=$current; PathAdded=$pathAdded; PriorUserPath=$priorPath; RestartShell=$pathAdded; CommandHint=$(if ($pathAdded) { 'Open a new terminal, then run: whinset version' } else { 'Run: whinset version' }) }

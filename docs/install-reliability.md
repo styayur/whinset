@@ -1,6 +1,6 @@
-# 安装可靠性审计（v3.0.0-beta.1）
+# 安装可靠性审计（v3.0.0-beta.1 起，含 beta.2 定向整改）
 
-> 适用版本：`v3.0.0-beta.1`（Prerelease）。本页记录 Orchestration 阶段对安装链路 12 个领域的代码审计结果、已在 beta.1 落地的修复、验证方式，以及仍然保留的限制与未运行（`NOT RUN`）的真实环境验收项。稳定版仍是 `v2.6.0`。
+> 适用版本：`v3.0.0-beta.2`（Prerelease）。本页记录 Orchestration 阶段（beta.1）对安装链路 12 个领域的代码审计结果与修复，以及 Consolidation 阶段（beta.2）对 beta.1 剩余限制的定向整改与当前仍保留的限制、未运行（`NOT RUN`）项。稳定版仍是 `v2.6.0`。
 
 本审计不以“安装器退出码为 0”作为成功结论。契约层（`src/Whinset/02-Contract.ps1`）将安装事实与验证事实分开，10 种契约项状态为：`Pending`、`Running`、`Verified`、`Reused`、`InstalledUnverified`、`InstallFailed`、`Skipped`、`Blocked`、`AwaitingRestart`、`Cancelled`。
 
@@ -30,24 +30,35 @@
 
 ## 验证证据
 
-- 新增套件 `tests/Run-BetaReliabilityTests.ps1`（16 项）与 `tests/Run-BetaSecurityTests.ps1`（23 项）在 Windows PowerShell 5.1 与 PowerShell 7 上本地运行通过；测试使用模拟探测、临时占位可执行文件和受控函数覆盖，**从不执行真实软件安装，也不发起真实外网下载**。
+- 新增套件 `tests/Run-BetaReliabilityTests.ps1`（beta.1 为 16 项；beta.2 增至 18 项，加入 transcript 脱敏与原始环境项回归）与 `tests/Run-BetaSecurityTests.ps1`（23 项）在 Windows PowerShell 5.1 与 PowerShell 7 上本地运行通过；测试使用模拟探测、临时占位可执行文件和受控函数覆盖，**从不执行真实软件安装，也不发起真实外网下载**。
 - 现有回归套件（`Run-Tests`、`Run-WhinsetTests`、`Run-ContractTests`、`Run-HardeningTests`、`Run-ShellTests`、`Run-GuiTests`、`Run-GenesisSecurityTests`、`Run-ExecutionRegressionTests`、`Run-PackageRulesTests`、`Run-GenesisStorageTests`）在两种引擎上保持全绿；精确计数见 `docs/acceptance/evidence/3.0.0-beta.1/test-results.json`。
+
+## beta.2 定向整改（对应 beta.1 剩余限制 1/2/3/7/8/9 与脱敏边界）
+
+| beta.1 限制 | beta.2 处理 | 代码位置 | 验证方式 |
+| --- | --- | --- | --- |
+| 1 重定向链未逐跳校验 | 官方下载改为手动逐跳跟随（`AllowAutoRedirect=false`）：每一跳必须 HTTPS 且在批准主机白名单（`aka.ms`、`download.sysinternals.com`、`download.microsoft.com`、`download.visualstudio.microsoft.com`、`downsys.microsoft.com`），超过 10 跳或非法 `Location` 即失败并丢弃部分文件；Foundation 抓取新增 `Invoke-WhinsetFoundationRedirectCheckedGet`（白名单另含 GitHub 资产 CDN） | `06-Runner.ps1`、`08-Foundation.ps1` | 代码路径审阅 + 既有下载/材料回归套件保持全绿；无逐跳行为的自动化网络测试（需真实重定向链或测试专用白名单注入缝，为不放宽生产白名单而跳过） |
+| 2 `Content-Range` 边界未核对 | 校验 `end == start + 响应体长度 - 1` 且 `total > end`；不符即删除 `.partial` 与边车元数据并失败，绝不带病拼接 | `06-Runner.ps1` | 同上（无本地 HTTP 服务器注入测试；整文件 SHA-256 兜底不变） |
+| 3 边车 `.meta.json` 残留 | 两条成功路径（正常完成与保留部分文件完成）均删除边车元数据 | `06-Runner.ps1` | 代码审阅；下载目录清理行为由既有套件回归覆盖 |
+| 7 PATH 写入展开 `%VAR%` 且不查长度 | 新增 `Get-WhinsetRawEnvironmentEntry` / `Set-WhinsetRawEnvironmentEntry`：以 `DoNotExpandEnvironmentNames` 读取原始值、保留 `REG_SZ`/`REG_EXPAND_SZ` 类型回写、超过 32767 字符直接拒绝且不改注册表；应用于用户 PATH 追加、JAVA_HOME 双作用域合并与 `install-cli` PATH 写入（旧引擎 `SetupNewPC.Core.ps1` 同步镜像） | `01-Utilities.ps1`、`06-Runner.ps1`、`08-Format.ps1`、`src/SetupNewPC.Core.ps1` | `Run-BetaReliabilityTests.ps1` 新增用例：`%USERPROFILE%` 原样回读、值类型保留、超长拒绝（HKCU 自清理，不触碰 PATH） |
+| 8 卷身份进程内缓存热插拔滞后 | `Assert-WhinsetStoragePath` 命中缓存盘符时重读实时 `Get-Volume` 唯一 ID；身份变化则刷新缓存重验，仍不符即抛错（不回退 C 盘、不做盘符替换） | `03-Storage.ps1` | 代码路径审阅；真实热插拔换卷验收为 `NOT RUN`（需要物理拔插磁盘，不在日常宿主机执行） |
+| 9 `elevation.denied` 仅在配置事件汇时记录 | 提权拒绝时无条件向运行目录 `events.jsonl` 追加 `elevation.denied`（含原因与待执行提权操作数）；提权通道本身失败追加 `elevation.failed` | `07-Apply.ps1` | 代码审阅 + 契约事件既有断言；真实 UAC 拒绝点击仍为 `NOT RUN` |
+| 原始 transcript 边界（安全模型披露项） | 旧引擎新增 `Protect-SetupNewPCLogText`（与 `Protect-WhinsetLogText` 同规则集）：`Invoke-Winget` 回显前脱敏；`Stop-Transcript` 后对 transcript 文件做 UTF-8/UTF-16 识别的原地脱敏重写（失败仅告警不中断） | `src/SetupNewPC.Core.ps1`、`SetupNewPC_Optimized.ps1` | `Run-BetaReliabilityTests.ps1` 新增用例：Authorization/Bearer/JWT/GitHub PAT/AKIA/sk- 样式全部命中 `[REDACTED]`，良性文本逐字不变 |
 
 ## 诚实披露的剩余限制
 
-1. 官方下载重定向链的中间每一跳未逐跳校验主机名白名单；最终文件由仓库钉住的 SHA-256（或固定材料摘要）保护，但重定向到非预期 CDN 链路的流量策略未做逐跳门禁。
-2. 断点续传响应的 `Content-Range` 结束位置未与预期总长度逐字节核对；下载完成仍以整文件 SHA-256 兜底。
-3. 下载成功后部分路径未清理 `.meta.json` 边车元数据文件（不影响哈希校验）。
-4. `Invoke-OfficialDownload` 本身没有独立的进程级断网单测；重试逻辑测试通过注入模拟异常驱动 `Invoke-WhinsetPackageOperation` 重试循环。
-5. Sysinternals 套件使用官方滚动归档 URL，仓库不钉死该压缩包整体 SHA-256（依赖 HTTPS 来源与解压后逐二进制 Authenticode 微软签名主题校验）；JDK 的 SHA 文件与安装包同源同 TLS。
-6. Miniforge 安装后即使传入 `-SkipCondaInit` 仍会执行一次 `conda config --set auto_activate_base false`（用于防止 base 环境自动激活污染用户配置）；`fnm` 的 Node LTS 标签为浮动 LTS，且不写入 PowerShell profile hook（通过 `Open-DevShell` 提供环境）。
-7. 通过 .NET `SetEnvironmentVariable` 写入的 PATH 会展开已有的 `%VAR%` 字面量且不检查 PATH 总长度上限；`PendingReboot` 在计划审阅页仅作警告提示，不阻断所有包。
-8. 已验证卷身份的进程内缓存在热插拔/更换卷后同进程内可能滞后；`runDirectory` 继承父目录 ACL，不声明本机多用户隔离。
-9. 提权拒绝的 `elevation.denied` JSONL 事件仅在配置了 `-EventsPath` 事件汇时写入。
+1. 官方下载重定向链逐跳校验与 `Content-Range` 边界核对为代码级整改，未编写需要真实/模拟重定向服务器的自动化网络测试（不为测试在生产代码开白名单注入缝）；最终文件仍由仓库钉住的 SHA-256（或固定材料摘要）兜底。
+2. 断点续传响应的字节级一致性以 `Content-Range` 核对 + 整文件 SHA-256 双重把关；`Invoke-OfficialDownload` 本身仍没有独立进程级断网单测，重试逻辑通过注入模拟异常驱动。
+3. 卷身份热插拔重验（beta.2 新增）未在真实拔盘场景验证，标记 `NOT RUN`；`runDirectory` 继承父目录 ACL，不声明本机多用户隔离。
+4. Sysinternals 套件使用官方滚动归档 URL，仓库不钉死该压缩包整体 SHA-256（依赖 HTTPS 来源、逐跳白名单与解压后逐二进制 Authenticode 微软签名主题校验）；JDK 的 SHA 文件与安装包同源同 TLS。
+5. Miniforge 安装后即使传入 `-SkipCondaInit` 仍会执行一次 `conda config --set auto_activate_base false`（用于防止 base 环境自动激活污染用户配置）；`fnm` 的 Node LTS 标签为浮动 LTS，且不写入 PowerShell profile hook（通过 `Open-DevShell` 提供环境）。
+6. `PendingReboot` 在计划审阅页仅作警告提示，不阻断所有包。
+7. 提权拒绝的 `elevation.denied` 运行目录事件自 beta.2 起无条件写入，但真实“点击 UAC 拒绝”的端到端链路仍未在实机验证（`NOT RUN`）。
 
 ## NOT RUN（未在真实设备安装链路验证）
 
 - 干净 Windows 11 物理/虚拟机从零安装默认六项与其他类别的真实端到端安装（`NOT RUN`）。
 - 安装中途真实网络断开并恢复后的续装表现（`NOT RUN`；重试退避仅做了注入异常测试）。
 - 真实 3010 重启后继续执行的完整链路（`NOT RUN`）。
-- GUI 发起的真实安装（`NOT RUN`，见 [GUI 指南](gui.md) 与验收矩阵 `docs/acceptance/windows-v3.0.0-beta.1.json`）。
+- 卷身份热插拔/换盘后的重验行为（`NOT RUN`；beta.2 已加入代码级重验，需物理拔插验证）。
+- GUI 发起的真实安装（`NOT RUN`，见 [GUI 指南](gui.md) 与验收矩阵 `docs/acceptance/windows-v3.0.0-beta.2.json`）。

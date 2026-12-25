@@ -118,3 +118,142 @@ function Save-WhinsetDesktopSettings {
     $saved=ConvertTo-WhinsetGenesisSettings -Value $saved
     Write-WhinsetJsonFileAtomically -Path $currentPath -Value $saved
 }
+
+# One reusable surface for the GUI and automation to inspect, validate and
+# persist managed storage settings without duplicating path, volume-identity
+# or save rules in the interface layer. The live settings location is where
+# the next plan or apply reads: WHINSET_STORAGE_CONFIG, else the state-root
+# settings.json. -SettingsPath only supplies the draft document to check.
+function Get-WhinsetStorageSettingsTarget {
+    if ($env:WHINSET_STORAGE_CONFIG) {
+        $pointer=[IO.Path]::GetFullPath([string]$env:WHINSET_STORAGE_CONFIG)
+        $write=$pointer
+        if ($pointer -match '(?i)(?:^|[\\/])storage\.json$') {
+            $sibling=[IO.Path]::Combine([IO.Path]::GetDirectoryName($pointer),'settings.json')
+            if (Test-Path -LiteralPath $sibling -PathType Leaf) { $write=$sibling }
+        }
+        return [pscustomobject]@{ReadPath=$pointer;WritePath=$write;Source='Environment'}
+    }
+    $layout=Get-WhinsetStorageLayout -Storage (Read-WhinsetGenesisSettings).Storage
+    $current=$layout.State + '\settings.json'
+    if (Test-Path -LiteralPath $current -PathType Leaf) { return [pscustomobject]@{ReadPath=$current;WritePath=$current;Source='SavedSettings'} }
+    $legacy=$layout.State + '\storage.json'
+    if (Test-Path -LiteralPath $legacy -PathType Leaf) { return [pscustomobject]@{ReadPath=$legacy;WritePath=$current;Source='LegacyStorage'} }
+    return [pscustomobject]@{ReadPath='';WritePath=$current;Source='Defaults'}
+}
+
+function Get-WhinsetStorageEditReport {
+    param(
+        [Parameter(Mandatory)][ValidateSet('inspect','validate','save','defaults')][string]$Verb,
+        [AllowNull()]$Storage=$null,
+        [AllowNull()]$SettingsDocument=$null,
+        [string]$SettingsPath=''
+    )
+    $issues=New-Object Collections.Generic.List[string]
+    $report=[ordered]@{
+        Version=$script:WhinsetVersion;Command='storage';Action=$Verb;Ok=$true;ExitCode=0
+        TargetPath='';TargetSource='';TargetExists=$false;SavedReadable=$true;SavedError=''
+        Editable=$false;Layout='';Storage=$null;Settings=$null;VolumesVerified=$false;Issues=@();Notes=@()
+    }
+    $target=Get-WhinsetStorageSettingsTarget
+    $report.TargetPath=$target.WritePath
+    $report.TargetSource=$target.Source
+    $report.TargetExists=[bool](Test-Path -LiteralPath $target.WritePath -PathType Leaf)
+    $draftPath=''
+    if ($SettingsPath) { $draftPath=[IO.Path]::GetFullPath($SettingsPath) }
+    $report.Notes=@(
+        'Managed paths and live volume identities use the same rules as plan and apply; there is no C: fallback.',
+        'Save writes only the settings document; the previous file is retained as .bak by the atomic writer. It replaces only the storage section; the saved package selection and artifact sources are re-read from the live target, never from the draft. Software and user data are never created, moved or deleted here beyond the state directory that hosts the settings file.',
+        'After a successful save, previously generated plans are stale; generate a fresh plan before applying.'
+    )
+    if ($Verb -in @('inspect','defaults') -and $null -eq $Storage) {
+        if ($Verb -eq 'defaults') { $display=Read-WhinsetGenesisSettings }
+        else {
+            $display=$null
+            $readPath=if ($draftPath) { $draftPath } elseif ($report.TargetExists) { $target.ReadPath } else { '' }
+            if ($readPath) {
+                try { $display=Read-WhinsetSavedSettingsSource -Path $readPath }
+                catch {
+                    $report.SavedReadable=$false; $report.SavedError=$_.Exception.Message
+                    $display=Read-WhinsetGenesisSettings
+                    [void]$issues.Add('The saved settings document could not be read; the factory default layout is shown for reference only.')
+                }
+            } else { $display=Read-WhinsetGenesisSettings }
+        }
+        $layout=Get-WhinsetStorageLayout -Storage $display.Storage
+        $report.Layout=[string]$layout.Layout
+        $report.Storage=ConvertTo-WhinsetStorageRequest -Storage $layout
+        $report.Settings=$display
+        $report.Editable=($layout.Layout -eq 'SplitRoots')
+        if ($report.Editable) {
+            try {
+                if (@($layout.Bindings).Count -eq 0) { $layout.Bindings=@(Get-WhinsetStorageBindings -Storage $layout) }
+                Assert-WhinsetStorageBindings -Storage $layout
+                $report.VolumesVerified=$true
+            } catch { $report.VolumesVerified=$false; [void]$issues.Add("Live volume check: $($_.Exception.Message)") }
+        } elseif ($report.TargetExists) {
+            [void]$issues.Add('LegacyDataRoot settings are read-only for storage editing. Review whinset migration plan, then save an explicit SplitRoots layout.')
+        }
+        $report.Issues=@($issues)
+        return [pscustomobject]$report
+    }
+    $candidate = $Storage
+    if ($null -eq $candidate -and $null -ne $SettingsDocument) { $candidate = Get-WhinsetStorageValue $SettingsDocument 'Storage' $null }
+    if ($null -eq $candidate) { throw 'storage validate and save require a candidate layout via -Storage or a draft -SettingsPath document.' }
+    try {
+        $layout=Get-WhinsetStorageLayout -Storage $candidate
+        if ($layout.Layout -ne 'SplitRoots') { throw 'Only SplitRoots storage can be validated or saved here. Review "whinset migration plan", then save an explicit SplitRoots layout.' }
+        if (@($layout.Bindings).Count -eq 0) { $layout.Bindings=@(Get-WhinsetStorageBindings -Storage $layout) }
+        Assert-WhinsetStorageBindings -Storage $layout
+        Assert-WhinsetManagedDirectory -Path $layout.State -Storage $layout -Role State
+        $request=ConvertTo-WhinsetStorageRequest -Storage $layout
+        $report.Layout='SplitRoots'; $report.Editable=$true; $report.VolumesVerified=$true; $report.Storage=$request
+        if ($Verb -eq 'save') {
+            # A storage save replaces only the Storage section. Selection and
+            # artifact sources always come from the freshly re-read live target,
+            # never from the draft, so a stale draft cannot erase saved choices.
+            $live=$null
+            if ($target.ReadPath -and (Test-Path -LiteralPath $target.ReadPath -PathType Leaf)) {
+                try { $live=Read-WhinsetSavedSettingsSource -Path $target.ReadPath }
+                catch { throw "The saved settings document could not be read: $($_.Exception.Message) Fix or move it aside before saving; existing settings are never overwritten blindly." }
+            } else { $live=Read-WhinsetGenesisSettings }
+            $liveSources=@()
+            if ($live.PSObject.Properties['ArtifactSources'] -and $null -ne $live.ArtifactSources) { $liveSources=@($live.ArtifactSources) }
+            $merged=ConvertTo-WhinsetGenesisSettings -Value ([pscustomobject][ordered]@{
+                SchemaVersion=1
+                Storage=$request
+                Selection=$live.Selection
+                ArtifactSources=$liveSources
+            })
+            $stateParent=[IO.Path]::GetDirectoryName($target.WritePath)
+            if (-not (Test-Path -LiteralPath $stateParent -PathType Container)) {
+                [void](New-Item -ItemType Directory -Path $stateParent -Force)
+                [void]$issues.Add("Created the verified state directory $stateParent to host the settings document.")
+            }
+            Write-WhinsetJsonFileAtomically -Path $target.WritePath -Value $merged -Depth 60
+            $report.TargetExists=$true
+            $report.Settings=$merged
+        }
+    } catch {
+        $report.Ok=$false
+        $report.ExitCode=[int]$script:WhinsetExitCodes.InvalidInput
+        $report.VolumesVerified=$false
+        [void]$issues.Add($_.Exception.Message)
+    }
+    $report.Issues=@($issues)
+    return [pscustomobject]$report
+}
+
+function Write-WhinsetStorageHuman {
+    param([Parameter(Mandatory)]$Report)
+    Write-Output ('Storage {0}: target {1} (source {2}, exists: {3})' -f ([string]$Report.Action).ToLowerInvariant(), $Report.TargetPath, $Report.TargetSource, ([bool]$Report.TargetExists).ToString().ToLowerInvariant())
+    if ($Report.Layout) { Write-Output ('Layout: {0}; volume identities: {1}' -f $Report.Layout, $(if ($Report.VolumesVerified) { 'verified' } else { 'not verified' })) }
+    if ($Report.Storage) {
+        foreach ($role in @('Apps','Runtime','Tools','Data','Cache','Temp','Projects','State','Artifacts','Cli')) {
+            Write-Output ('  {0}: {1}' -f $role, [string]$Report.Storage.Roots.$role)
+        }
+    }
+    if (-not $Report.SavedReadable -and $Report.SavedError) { Write-Output ('Saved settings error: ' + $Report.SavedError) }
+    foreach ($issue in @($Report.Issues)) { Write-Output ('Issue: ' + $issue) }
+    if ($Report.Action -eq 'save' -and $Report.Ok) { Write-Output 'Settings saved. Generate a fresh plan before applying.' }
+}

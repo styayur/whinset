@@ -24,7 +24,7 @@ CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；�
 
 `whinset.ps1 help` 或 `whinset.ps1 help <主题>` 支持的主题完整列表：
 
-`plan`、`apply`、`status`、`doctor`、`resolve`、`recover`、`install-cli`、`version`、`foundation`、`update`、`genesis`、`migration`、`security`、`cancel`、`contract`、`events`、`exit-codes`、`automation`。
+`plan`、`apply`、`status`、`doctor`、`resolve`、`recover`、`storage`、`install-cli`、`version`、`foundation`、`update`、`genesis`、`migration`、`security`、`cancel`、`contract`、`events`、`exit-codes`、`automation`。
 
 任意命令也支持 `-Help`（别名 `-?`）。传入未知帮助主题（例如 `help nonexistent-topic`）会作为无效输入退出并返回退出码 **2**。
 
@@ -32,7 +32,7 @@ CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；�
 
 - 设置文件 JSON Schema：`config/settings.schema.json`（详见 [配置说明](configuration.md#机器可读-schema-与预设300-beta1)）。
 - 面向脚本与外部 Agent 的完整 JSON/JSONL 字段、退出码、预设用法与 UTF-8 重定向示例见 [Agent 与自动化集成指南](agent-automation.md)。
-- 跨版本计划边界：alpha.1 保存的可信计划因版本门不可在 beta.1 重放，请重新 `plan`。
+- 跨版本计划边界：alpha.1 / beta.1 保存的可信计划因版本门不可在新版重放，请重新 `plan`。
 
 ## 行为与接口
 
@@ -41,6 +41,7 @@ CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；�
 | `plan` | 查看普通软件计划；`-Offline` 生成离线模板 |
 | `apply` | 准备安装服务，检查当前环境并执行所选项目 |
 | `status` / `recover` | 查看状态与恢复建议；`recover -Retry` 接续同版本任务 |
+| `storage` | 读取、校验并保存受管存储设置（3.0.0-beta.2 起，见下文） |
 | `cancel` | 协作式取消：写入取消标记，不再调度新操作；不强制结束安装器进程 |
 | `contract` | 查询接口契约版本、命令、事件名、逐项状态与退出码 |
 | `foundation` / `update` | 独立材料、WUTNet 与更新操作 |
@@ -78,6 +79,23 @@ WinGet 不可用时共同入口自动请求 App Installer 注册并复查；仍�
 从 `status` 取得实际编号。恢复重新检查当前账户、电脑、软件、存储和重启状态。跨版本升级使用本版 `apply` 或 `Run.bat`；旧任务供查看，不跨版本重放。显式旧 `-DataRoot` 调用保留原兼容执行方式。
 
 任务记录默认在 `D:\data\whinset\runs`，启动日志默认在 `D:\data\whinset\logs`。
+
+`recover -Retry -Json` 自 3.0.0-beta.2 起在既有信封上补充 `Contract` 对象（与 `apply -Json` 同构的逐项契约状态）与 `Error` 字段，脚本与 GUI 结果页可直接复用契约汇总。
+
+## 存储设置动词 storage（3.0.0-beta.2 补充）
+
+```powershell
+.\whinset.ps1 storage inspect -Json            # 只读：生效设置文件、来源、布局与卷身份
+.\whinset.ps1 storage defaults -Json           # 只读：出厂默认布局草稿（不写盘）
+.\whinset.ps1 storage validate -SettingsPath draft.json -Json   # 按 plan/apply 相同规则校验草稿
+.\whinset.ps1 storage save -SettingsPath draft.json -Json       # 校验通过后写入生效配置
+```
+
+- **生效目标**：`WHINSET_STORAGE_CONFIG` 指向的文件；未设置时为状态目录 `settings.json`（默认 `D:\data\whinset\settings.json`）。`-SettingsPath` 只提供**草稿文档**，不改变写入目标。
+- **校验规则与 plan/apply 完全同源**：拒绝系统盘根目录、UNC、相对路径与首尾空白；逐卷读取实时卷身份（`Get-Volume` 唯一 ID），卷不存在或身份不符即拒绝，**绝不静默回退 C 盘**，不创建、迁移或删除任何软件与用户数据。
+- **保存语义**：只替换文档的 `Storage` 段；`Selection` 与 `ArtifactSources` 一律从生效文件重新读取（陈旧草稿不会覆盖已保存选择）。原子写入并保留 `.bak` 备份。保存成功后此前生成的计划作废（GUI 同步显示 `Plan invalidated`）。
+- **兼容边界**：`LegacyDataRoot` 旧布局可读取展示，但 `validate`/`save` 拒绝直接编辑（须按 [配置说明](configuration.md) 显式迁移为 `SplitRoots`）。
+- **输出信封**：成功/拒绝均为报告信封（`Version`、`Command`、`Action`、`Ok`、`ExitCode`、`TargetPath`、`TargetSource`、`TargetExists`、`SavedReadable`、`Editable`、`Layout`、`Storage`、`VolumesVerified`、`Issues`、`Notes`）；无效输入走通用错误信封并退出 **2**（例如给 `storage` 传 `-Retry`/`-Package`，或使用未知动词）。
 
 ## 结果、退出码和数据格式
 

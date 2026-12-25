@@ -497,6 +497,8 @@ function Invoke-WhinsetApplyPlanUnlocked {
                     $state.Elevation.Denied = [bool]$elevation.Denied
                     Save-WhinsetRunState -State $state -Paths $paths
                     if ($elevation.Denied) { Write-WhinsetEvent -Name 'elevation.denied' -RunId $state.RunId -Phase 'Elevation' -Severity 'error' -Message 'Administrator authorization was declined. No elevated operation was started.' }
+                    if ($elevation.Denied) { Write-WhinsetRunEvent -RunDirectory $paths.RunDirectory -Type 'elevation.denied' -Data @{ Reason='Administrator authorization was declined'; ElevatedOperationCount=$elevatedActionable.Count } }
+                    else { Write-WhinsetRunEvent -RunDirectory $paths.RunDirectory -Type 'elevation.failed' -Data @{ Reason='Elevation failed before the worker started'; Error=$elevation.Error } }
                     $report = Write-WhinsetRunReport -Plan $Plan -State $state -Paths $paths
                     if ($elevation.Denied) { $exitCode = [int]$script:WhinsetExitCodes.ElevationDenied }
                     else { $exitCode = [int]$script:WhinsetExitCodes.OperationFailed }

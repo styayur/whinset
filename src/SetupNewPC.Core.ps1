@@ -211,18 +211,77 @@ function Update-SessionPath {
     $env:Path = "$machinePath;$userPath"
 }
 
+function Protect-SetupNewPCLogText {
+    # Mirrors Protect-WhinsetLogText: credential-shaped text must never reach the raw transcript.
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return $Text }
+    $t = $Text
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)Authorization\s*:\s*[^\r\n]+', 'Authorization: [REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+', 'Bearer [REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)("(?:token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)"\s*:\s*")((?:\\.|[^"\\])*)(")', '${1}[REDACTED]${3}')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)\b(token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)(\s*[=:]\s*)(["''])((?:\\.|(?!\3).)*)\3', '${1}${2}${3}[REDACTED]${3}')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '(?i)\b(token|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)(\s*[=:]\s*)([^\s,;"}''\]\]&]+)', '${1}${2}[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bgithub_pat_[A-Za-z0-9_]{16,}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bgh[opsur]_[A-Za-z0-9]{16,}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bsk-[A-Za-z0-9_-]{16,}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\bAKIA[0-9A-Z]{16}\b', '[REDACTED]')
+    $t = [Text.RegularExpressions.Regex]::Replace($t, '\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b', '[REDACTED]')
+    return $t
+}
+
+function Get-RawEnvironmentEntry {
+    # Reads persisted registry values without expanding %VAR% tokens.
+    param([Parameter(Mandatory)][ValidateSet('Machine','User')][string]$Scope, [Parameter(Mandatory)][string]$Name)
+    if ($env:OS -ne 'Windows_NT') { return [pscustomobject][ordered]@{ Value=[Environment]::GetEnvironmentVariable($Name,$Scope); Kind='ExpandString' } }
+    $hive = if ($Scope -eq 'Machine') { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+    $subkey = if ($Scope -eq 'Machine') { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+    $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+    try {
+        $envKey = $baseKey.OpenSubKey($subkey, $false)
+        if (-not $envKey) { return [pscustomobject][ordered]@{ Value=[string][Environment]::GetEnvironmentVariable($Name,$Scope); Kind='ExpandString' } }
+        try {
+            $raw = [string]$envKey.GetValue($Name, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            $kind = 'ExpandString'
+            try { if ([string]$envKey.GetValueKind($Name) -eq 'String') { $kind = 'String' } } catch { }
+            return [pscustomobject][ordered]@{ Value=$raw; Kind=$kind }
+        } finally { $envKey.Close() }
+    } finally { $baseKey.Close() }
+}
+
+function Set-RawEnvironmentEntry {
+    param(
+        [Parameter(Mandatory)][ValidateSet('Machine','User')][string]$Scope,
+        [Parameter(Mandatory)][string]$Name,
+        [AllowEmptyString()][string]$Value,
+        [ValidateSet('String','ExpandString')][string]$Kind = 'ExpandString'
+    )
+    if ($Value.Length -gt 32767) { throw "The updated '$Name' environment value would exceed the 32767-character registry limit; the existing value was preserved unchanged." }
+    if ($env:OS -ne 'Windows_NT') { [Environment]::SetEnvironmentVariable($Name,$Value,$Scope); return }
+    $hive = if ($Scope -eq 'Machine') { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+    $subkey = if ($Scope -eq 'Machine') { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+    $registryKind = if ($Kind -eq 'String') { [Microsoft.Win32.RegistryValueKind]::String } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+    $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Default)
+    try {
+        $envKey = $baseKey.OpenSubKey($subkey, $true)
+        if (-not $envKey) { throw "The $Scope environment registry key could not be opened for writing." }
+        try { $envKey.SetValue($Name, $Value, $registryKind) } finally { $envKey.Close() }
+    } finally { $baseKey.Close() }
+}
+
 function Add-EnvironmentPathEntry {
     param(
         [Parameter(Mandatory)][string]$PathEntry,
         [ValidateSet('Machine', 'User')][string]$Scope = 'Machine'
     )
 
-    $current = [Environment]::GetEnvironmentVariable('Path', $Scope)
+    $currentEntry = Get-RawEnvironmentEntry -Scope $Scope -Name Path
+    $current = [string]$currentEntry.Value
+    $kind = if ($currentEntry.Kind -in @('String','ExpandString')) { $currentEntry.Kind } else { 'ExpandString' }
     $entries = @($current -split ';' | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim().TrimEnd('\') })
     $normalized = $PathEntry.Trim().TrimEnd('\')
     if (-not ($entries | Where-Object { $_.TrimEnd('\') -ieq $normalized })) {
         $entries += $normalized
-        [Environment]::SetEnvironmentVariable('Path', ($entries -join ';'), $Scope)
+        Set-RawEnvironmentEntry -Scope $Scope -Name Path -Value ($entries -join ';') -Kind $kind
     }
     Update-SessionPath
 }
@@ -664,8 +723,8 @@ function Invoke-Winget {
                 '--accept-source-agreements', '--accept-package-agreements', '--silent',
                 '--disable-interactivity', '--no-upgrade'
             ) + $ExtraArgs) -TimeoutSeconds $InstallTimeoutSeconds
-            $combined = "$($result.Output)`n$($result.Error)".Trim()
-            # Store full output in transcript; keep bounded state detail.
+            $combined = Protect-SetupNewPCLogText ("$($result.Output)`n$($result.Error)".Trim())
+            # Transcript-safe output; credential-shaped text is redacted before echoing.
             Write-Host $combined
             if (-not $result.TimedOut -and $result.ExitCode -in @(3010, 1641, -1978334967, -1978334966, -1978334965)) {
                 $script:InstallerRebootRequired = $true
