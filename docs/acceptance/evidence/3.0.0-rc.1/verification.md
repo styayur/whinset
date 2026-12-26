@@ -8,7 +8,7 @@
 
 PSScriptAnalyzer 1.25.0 Error findings = 0.
 
-During development the previous five-stage and unknown-as-missing filter expectations failed. Assertions now check four stages, nested settings including recovery, and separate missing/unknown counts. Both engines passed 35 GUI checks with no skips. Concurrent execution regression suites contended for the shared run mutex. The standalone PS7 rerun passed all 18 cases. No lock was bypassed.
+During development the previous five-stage and unknown-as-missing filter expectations failed. Assertions now check four stages, nested settings including recovery, and separate missing/unknown counts. Both engines passed 35 GUI checks with no skips. The first PR run exposed an additional compatibility expectation in BetaReliability. The legacy NotInstalled model remains inclusive. The GUI now uses a separately tested Missing filter, and Unknown stays distinct. Concurrent execution regression suites contended for the shared run mutex. The standalone PS7 rerun passed all 18 cases. No lock was bypassed.
 
 Live Windows PowerShell WPF, isolated WHINSET_STORAGE_CONFIG pointing at a copy of genesis.json. Used a dispatcher harness, invoked the language switch, rendered the content at 1120×740 and 850×590 (second render at 144 dpi), added Developer to the default six, filtered by Git and restored the list with the selection intact. Review automatically produced 12 operations. Clearing all selections invalidated the plan and disabled deployment. [Window](../../../assets/gui-habitation.png). Render scaling does not certify physical multi-monitor DPI changes.
 

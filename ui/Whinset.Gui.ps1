@@ -316,7 +316,7 @@ function Update-SelectGrid {
     $filterName = switch ([int]$script:Ui.FilterBox.SelectedIndex) {
         1 { 'Default' }
         2 { 'Installed' }
-        3 { 'NotInstalled' }
+        3 { 'Missing' }
         4 { 'Unknown' }
         default { 'All' }
     }

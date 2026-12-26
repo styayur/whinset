@@ -279,7 +279,9 @@ function Test-WhinsetGuiPackageFilter {
     switch ($filterName) {
         'Default' { $filterOk = ($key -cin $DefaultKeys) }
         'Installed' { $filterOk = ($status -in @('Installed','AlreadyInstalled','Verified','Reused')) }
-        'NotInstalled' { $filterOk = ($status -eq 'Missing') }
+        # Legacy callers use this to include everything without positive evidence.
+        'NotInstalled' { $filterOk = ($status -notin @('Installed','AlreadyInstalled','Verified','Reused')) }
+        'Missing' { $filterOk = ($status -eq 'Missing') }
         'Unknown' { $filterOk = ($status -notin @('Installed','AlreadyInstalled','Verified','Reused','Missing','Checking')) }
         default { $filterOk = $true }
     }
