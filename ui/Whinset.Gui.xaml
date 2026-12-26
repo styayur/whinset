@@ -2,9 +2,35 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Whinset — Windows Workspace Provisioning"
-        Width="1120" Height="740" MinWidth="960" MinHeight="620"
-        Background="#F5F6F8" FontFamily="Segoe UI" FontSize="13" Foreground="#1A1F2B">
+        Width="1120" Height="740" MinWidth="720" MinHeight="480" UseLayoutRounding="True" WindowStartupLocation="CenterScreen"
+        Background="#F8FAF6" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Foreground="#243632">
     <Window.Resources>
+        <Style TargetType="TabItem">
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#315B50"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Padding" Value="8,8"/>
+            <Setter Property="Background" Value="#E2EBE5"/>
+            <Setter Property="Foreground" Value="#315B50"/>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="7,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#B45309"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style TargetType="Button">
             <Setter Property="Background" Value="White"/>
             <Setter Property="BorderBrush" Value="#D1D5DB"/>
@@ -17,6 +43,7 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#B45309"/><Setter Property="BorderThickness" Value="2"/></Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Background" Value="#F3F4F6"/>
                             </Trigger>
@@ -29,8 +56,8 @@
             </Setter>
         </Style>
         <Style x:Key="PrimaryBtn" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#2563EB"/>
-            <Setter Property="BorderBrush" Value="#2563EB"/>
+            <Setter Property="Background" Value="#315B50"/>
+            <Setter Property="BorderBrush" Value="#315B50"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -39,8 +66,9 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#B45309"/><Setter Property="BorderThickness" Value="2"/></Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#1D4ED8"/>
+                                <Setter Property="Background" Value="#315B50"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45"/>
@@ -61,6 +89,7 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#B45309"/><Setter Property="BorderThickness" Value="2"/></Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Background" Value="#92400E"/>
                             </Trigger>
@@ -73,107 +102,126 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E3E6EB" BorderThickness="0,0,0,1" Padding="18,12">
+    <DockPanel Background="#F8FAF6">
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#D8DED8" BorderThickness="0,0,0,1" Padding="18,12">
             <DockPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                     <TextBlock Text="Whinset" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="VersionText" Text="  v?" FontSize="13" Foreground="#6B7280" VerticalAlignment="Center" Margin="10,3,0,0"/>
-                    <TextBlock Text="Windows Workspace Provisioning System" FontSize="12" Foreground="#6B7280" VerticalAlignment="Center" Margin="14,4,0,0"/>
+                    <TextBlock x:Name="VersionText" Text="  v?" FontSize="13" Foreground="#556760" VerticalAlignment="Center" Margin="10,3,0,0"/>
                 </StackPanel>
-                <TextBlock x:Name="EnvStatusText" Text="" FontSize="12" Foreground="#6B7280" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="RecoveryNotice" Visibility="Collapsed" Content="Resume|继续恢复" Margin="12,0"/>
+                    <Button x:Name="LanguageBtn" Content="简体中文" Margin="12,0"/>
+                    <Button x:Name="InfoBtn" Content="i" FontStyle="Italic" FontWeight="Bold" AutomationProperties.Name="Information" ToolTip="Information|关于 Whinset"/>
+                </StackPanel>
+                <TextBlock x:Name="EnvStatusText" Text="" FontSize="12" Foreground="#556760" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
-        <Border DockPanel.Dock="Top" Background="#FBFCFE" BorderBrush="#E3E6EB" BorderThickness="0,0,0,1" Padding="18,6">
-            <TextBlock Text="Workflow 工作流：  1 选择 Select  →  2 审阅 Review  →  3 执行 Execute  →  4 结果 Result  ·  5 恢复 Recovery     （选择或存储配置变更后须重新审阅才能开始执行）" FontSize="12" Foreground="#4B5563"/>
-        </Border>
-        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#E3E6EB" BorderThickness="0,1,0,0" Padding="18,8">
-            <DockPanel LastChildFill="False">
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                    <Button x:Name="OpenSettingsFileBtn" Content="Settings file 打开配置" Padding="10,4"/>
-                </StackPanel>
-                <TextBlock x:Name="StatusText" Text="Ready 就绪" FontSize="12" Foreground="#6B7280" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#D8DED8" BorderThickness="0,1,0,0" Padding="18,8">
+            <DockPanel LastChildFill="True">
+                <TextBlock x:Name="StatusText" Text="Ready|就绪" FontSize="12" Foreground="#556760" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
         <TabControl x:Name="MainTabs" Margin="12" Background="Transparent" BorderThickness="0" Padding="0">
-            <TabItem Header="1 选择 Select">
-                <DockPanel Margin="8">
-                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <Button x:Name="DefaultBtn" Content="Default selection 默认（6）" Padding="10,5"/>
-                        <Button x:Name="ClearSelBtn" Content="Clear 清空" Padding="10,5" Margin="8,0,0,0"/>
-                        <TextBlock Text="Search 搜索" VerticalAlignment="Center" Margin="14,0,6,0" Foreground="#6B7280"/>
-                        <TextBox x:Name="SearchBox" Width="180" Padding="6,5"/>
-                        <TextBlock x:Name="SelectCountText" Text="" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#6B7280"/>
-                    </StackPanel>
-                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <Button x:Name="ExportPresetBtn" Content="Export preset 导出预设" Padding="10,5" Margin="8,0,0,0" ToolTip="导出纯数据预设（SchemaVersion/Selection）；不会执行任何安装"/>
-                            <Button x:Name="NextToReviewBtn" Content="Next: Review 下一步：审阅" Padding="12,5" Margin="8,0,0,0" Style="{StaticResource PrimaryBtn}"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Filter 筛选" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#6B7280"/>
-                            <ComboBox x:Name="FilterBox" Width="210" Padding="6,4" SelectedIndex="0">
-                                <ComboBoxItem Content="All 全部软件"/>
-                                <ComboBoxItem Content="Default 默认六项"/>
-                                <ComboBoxItem Content="Installed 已安装（计划检测）"/>
-                                <ComboBoxItem Content="NotInstalled 未安装/未确认"/>
-                            </ComboBox>
-                            <TextBlock Text="状态来自最近一次计划检测；筛选不改变勾选状态" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#6B7280" FontSize="12"/>
-                        </StackPanel>
+            <TabItem Header="1   Select|1   选择">
+                <DockPanel Margin="12">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,14">
+                        <ComboBox x:Name="ProfileBox" Width="150" SelectedIndex="0" Padding="7,5" AutomationProperties.Name="Profile">
+                            <ComboBoxItem Content="Basic|基础环境"/>
+                            <ComboBoxItem Content="Development|开发环境"/>
+                            <ComboBoxItem Content="AI|AI 工作环境"/>
+                            <ComboBoxItem Content="Engineering|工程与科学计算"/>
+                            <ComboBoxItem Content="Custom|自定义环境"/>
+                            <ComboBoxItem Content="My environment|我的环境"/>
+                        </ComboBox>
+                        <Button x:Name="AddProfileBtn" Content="Add preset|叠加预设" Margin="8,0,18,0"/>
+                        <Button x:Name="DefaultBtn" Content="Default six|默认六项"/>
+                        <Button x:Name="ClearSelBtn" Content="Clear|清空" Margin="8,0"/>
+                        <Button x:Name="SaveMineBtn" Content="Save as mine|保存为我的环境"/>
+                        <Button x:Name="LoadPresetBtn" Content="Import|导入预设" Margin="8,0"/>
+                        <Button x:Name="ExportPresetBtn" Content="Export|导出预设"/>
+                    </WrapPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                        <TextBlock Text="Search|搜索" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="SearchBox" AutomationProperties.Name="Search" Width="190" Padding="6,5"/>
+                        <ComboBox x:Name="FilterBox" AutomationProperties.Name="Filter" Width="145" Margin="10,0" Padding="6,5" SelectedIndex="0">
+                            <ComboBoxItem Content="All software|全部软件"/>
+                            <ComboBoxItem Content="Default six|默认六项"/>
+                            <ComboBoxItem Content="Installed|已安装"/>
+                            <ComboBoxItem Content="To install|待安装"/>
+                            <ComboBoxItem Content="Check needed|需验证"/>
+                        </ComboBox>
+                        <Button x:Name="ScanBtn" Content="Refresh status|刷新状态"/>
+                        <TextBlock x:Name="ScanText" Margin="12,0" VerticalAlignment="Center" Foreground="#556760"/>
+                    </WrapPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                        <Button DockPanel.Dock="Right" x:Name="NextToReviewBtn" Content="Review plan  →|审阅计划  →" Padding="22,8" Style="{StaticResource PrimaryBtn}"/>
+                        <CheckBox x:Name="AdvancedBox" Content="Technical details|技术详情" VerticalAlignment="Center" Margin="0,0,20,0"/>
+                        <TextBlock x:Name="SelectCountText" VerticalAlignment="Center" Foreground="#315B50" FontWeight="SemiBold"/>
                     </DockPanel>
                     <Grid>
                         <DataGrid x:Name="PackageGrid" IsReadOnly="False" AutoGenerateColumns="False" CanUserAddRows="False"
-                                  GridLinesVisibility="Horizontal" HeadersVisibility="Column" Background="White" BorderBrush="#E3E6EB"
-                                  RowHeight="30" SelectionMode="Single">
+                                  GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderThickness="0"
+                                  AlternatingRowBackground="#F3F6F2" RowHeight="39" SelectionMode="Single">
                             <DataGrid.Columns>
-                                <DataGridCheckBoxColumn Header="" Width="46" Binding="{Binding IsChecked}"/>
-                                <DataGridTextColumn Header="Key 标识" Binding="{Binding Key}" Width="150" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Package 软件" Binding="{Binding Name}" Width="220" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Groups 分组" Binding="{Binding GroupsText}" Width="160" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Source 来源" Binding="{Binding Source}" Width="80" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Status 状态" Binding="{Binding StatusText}" Width="120" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Id 包标识" Binding="{Binding Id}" Width="*" IsReadOnly="True"/>
+                                <DataGridTemplateColumn Header="✓" Width="48">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Name}" HorizontalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Software|软件" Binding="{Binding Name}" Width="2*" MinWidth="175" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Description|说明" Binding="{Binding Description}" Width="3*" MinWidth="180" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Status|状态" Binding="{Binding DisplayStatus}" Width="145" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Key" Binding="{Binding Key}" Width="140" Visibility="Collapsed" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Source|来源" Binding="{Binding Source}" Width="90" Visibility="Collapsed" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Package ID" Binding="{Binding Id}" Width="260" Visibility="Collapsed" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Groups|分组" Binding="{Binding GroupsText}" Width="150" Visibility="Collapsed" IsReadOnly="True"/>
                             </DataGrid.Columns>
                         </DataGrid>
-                        <TextBlock x:Name="EmptySelectText" Text="No matching packages 没有匹配当前筛选或搜索条件的软件。可清空搜索或切换 Filter 筛选。" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0" Foreground="#6B7280" IsHitTestVisible="False" Visibility="Collapsed"/>
+                        <TextBlock x:Name="EmptySelectText" Text="No matches. Clear search or change filter.|没有匹配项，请清空搜索或更改筛选。" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0" Foreground="#556760" IsHitTestVisible="False" Visibility="Collapsed"/>
                     </Grid>
                 </DockPanel>
             </TabItem>
-            <TabItem Header="2 审阅 Review">
+            <TabItem Header="2   Review|2   审阅">
                 <DockPanel Margin="8">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button x:Name="ReviewBtn" Content="Generate plan 生成计划" Padding="14,6" Style="{StaticResource PrimaryBtn}" ToolTip="后台执行 whinset plan -Json（只读；不安装、不请求 UAC）"/>
-                        <Button x:Name="NextToExecuteBtn" Content="Next: Execute 下一步：执行" Padding="12,6" Margin="8,0,0,0" IsEnabled="False" Style="{StaticResource PrimaryBtn}"/>
+                        <Button x:Name="ReviewBtn" Content="Refresh|刷新计划" Padding="14,6" Style="{StaticResource PrimaryBtn}"/>
+                        <Button x:Name="NextToExecuteBtn" Content="Continue  →|继续  →" Padding="12,6" Margin="8,0,0,0" IsEnabled="False" Style="{StaticResource PrimaryBtn}"/>
                     </StackPanel>
-                    <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="12" Margin="0,0,0,10" DockPanel.Dock="Top">
-                        <TextBlock x:Name="PlanInfoText" TextWrapping="Wrap" Text="No plan yet 尚未生成计划。Generate the plan first, then review every operation here. 先选择软件并生成计划，再在此审阅全部操作。"/>
+                    <Border Background="White" BorderBrush="#D8DED8" BorderThickness="1" Padding="12" Margin="0,0,0,10" DockPanel.Dock="Top">
+                        <TextBlock x:Name="PlanInfoText" TextWrapping="Wrap" Text="Select software to review.|选择软件后审阅计划。"/>
                     </Border>
+                    <Expander Header="Technical details|技术详情" DockPanel.Dock="Bottom" Margin="0,10">
+                        <TextBlock x:Name="PlanDetails" TextWrapping="Wrap"/>
+                    </Expander>
                     <TextBlock x:Name="BlockersText" TextWrapping="Wrap" Foreground="#B42318" Margin="0,10,0,0" DockPanel.Dock="Bottom" Visibility="Collapsed"/>
                     <DataGrid x:Name="PlanGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#E3E6EB" RowHeight="30">
+                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#D8DED8" RowHeight="30">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Package 软件" Binding="{Binding Name}" Width="200"/>
-                            <DataGridTextColumn Header="Planned action 计划操作" Binding="{Binding PlannedAction}" Width="175"/>
-                            <DataGridTextColumn Header="Status 当前状态" Binding="{Binding Status}" Width="140"/>
-                            <DataGridTextColumn Header="Version 版本" Binding="{Binding Version}" Width="120"/>
-                            <DataGridTextColumn Header="Install location 安装位置" Binding="{Binding InstallLocation}" Width="*"/>
+                            <DataGridTextColumn Header="Package|软件" Binding="{Binding Name}" Width="200"/>
+                            <DataGridTextColumn Header="Planned action|计划操作" Binding="{Binding PlannedAction}" Width="175"/>
+                            <DataGridTextColumn Header="Status|当前状态" Binding="{Binding Status}" Width="140"/>
+                            <DataGridTextColumn Header="Version|版本" Binding="{Binding Version}" Width="120"/>
+                            <DataGridTextColumn Header="Install location|安装位置" Binding="{Binding InstallLocation}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </TabItem>
-            <TabItem Header="3 执行 Execute">
+            <TabItem Header="3   Deploy|3   部署">
                 <DockPanel Margin="8">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button x:Name="StartBtn" Content="Start 开始执行" Padding="14,6" IsEnabled="False" Style="{StaticResource PrimaryBtn}" ToolTip="仅在执行已审阅且未变更的计划时可用；提权操作合并为一次同账户 UAC"/>
-                        <Button x:Name="CancelBtn" Content="Cancel run 取消运行" Padding="14,6" Margin="8,0,0,0" IsEnabled="False"/>
-                        <Button x:Name="OpenRunFolderBtn" Content="Open run folder 打开运行目录" Padding="12,6" Margin="8,0,0,0"/>
+                        <Button x:Name="StartBtn" Content="Confirm deployment|确认部署" Padding="14,6" IsEnabled="False" Style="{StaticResource PrimaryBtn}"/>
+                        <Button x:Name="CancelBtn" Content="Cancel run|取消运行" Padding="14,6" Margin="8,0,0,0" IsEnabled="False"/>
+                        <Button x:Name="OpenRunFolderBtn" Content="Open run folder|打开运行目录" Padding="12,6" Margin="8,0,0,0"/>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <TextBlock x:Name="ElevationBannerText" TextWrapping="Wrap" Foreground="#92400E" Text=""/>
                         <ProgressBar x:Name="RunProgressBar" Height="8" IsIndeterminate="True" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,6,0,6"/>
-                        <TextBlock x:Name="ExecSummaryText" TextWrapping="Wrap" Foreground="#374151" Text="尚未开始执行 Not started。进度基于 JSONL 事件计数（Indeterminate 不确定进度，不伪造百分比）；安装器退出码为 0 不代表已验证通过。"/>
+                        <TextBlock x:Name="ExecSummaryText" TextWrapping="Wrap" Foreground="#374151" Text="Review a plan before deployment.|部署前请审阅计划。"/>
                     </StackPanel>
-                    <ListBox x:Name="EventListBox" FontFamily="Consolas" FontSize="12" Background="White" BorderBrush="#E3E6EB"
+                    <ListBox x:Name="EventListBox" FontFamily="Consolas" FontSize="12" Background="White" BorderBrush="#D8DED8"
                              HorizontalContentAlignment="Stretch">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -183,139 +231,145 @@
                     </ListBox>
                 </DockPanel>
             </TabItem>
-            <TabItem Header="4 结果 Result">
+            <TabItem Header="4   Results|4   结果">
                 <DockPanel Margin="8">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button x:Name="StatusRefreshBtn" Content="Status 状态查询（只读）" Padding="10,5"/>
-                        <Button x:Name="RecoverInspectBtn" Content="Recover inspect 恢复检查（只读）" Padding="10,5" Margin="8,0,0,0"/>
-                        <Button x:Name="ExportResultBtn" Content="Export result 导出结果" Padding="10,5" Margin="8,0,0,0"/>
-                        <Button x:Name="OpenResultRunFolderBtn" Content="Open run folder 打开运行目录" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="StatusRefreshBtn" Content="Status|状态查询" Padding="10,5"/>
+                        <Button x:Name="RecoverInspectBtn" Content="Recovery|恢复检查" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="CopyBtn" Content="Copy diagnostics|复制脱敏摘要" Margin="8,0,0,0"/>
+                        <Button x:Name="ExportResultBtn" Content="Export result|导出结果" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="OpenResultRunFolderBtn" Content="Open run folder|打开运行目录" Padding="10,5" Margin="8,0,0,0"/>
                     </StackPanel>
-                    <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="12" Margin="0,0,0,8" DockPanel.Dock="Top">
+                    <Border Background="White" BorderBrush="#D8DED8" BorderThickness="1" Padding="12" Margin="0,0,0,8" DockPanel.Dock="Top">
                         <StackPanel>
-                            <TextBlock x:Name="ResultBannerText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Text="尚未执行任何运行 Not run in this session"/>
-                            <TextBlock x:Name="ResultSummaryText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#374151" Text="执行结束后显示契约状态汇总（Verified / Reused / InstalledUnverified / InstallFailed 等 10 种状态）。"/>
+                            <TextBlock x:Name="ResultBannerText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Text="Not run in this session|本次尚未执行"/>
+                            <TextBlock x:Name="ResultSummaryText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#374151" Text=""/>
                         </StackPanel>
                     </Border>
-                    <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="10" Margin="0,0,0,8" DockPanel.Dock="Top" MaxHeight="130">
+                    <Border Background="White" BorderBrush="#D8DED8" BorderThickness="1" Padding="10" Margin="0,0,0,8" DockPanel.Dock="Top" MaxHeight="130">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <TextBlock x:Name="ResultDetailText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Foreground="#374151" Text="状态查询与只读恢复检查输出显示在此处；恢复重试请在「5 恢复」页确认后执行（内部仍调用 whinset recover -Retry）。"/>
+                            <TextBlock x:Name="ResultDetailText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Foreground="#374151" Text=""/>
                         </ScrollViewer>
                     </Border>
                     <DataGrid x:Name="ContractGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#E3E6EB" RowHeight="28">
+                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#D8DED8" RowHeight="28">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Package 软件" Binding="{Binding Name}" Width="200"/>
-                            <DataGridTextColumn Header="State 状态" Binding="{Binding State}" Width="160"/>
-                            <DataGridTextColumn Header="Location 位置" Binding="{Binding Location}" Width="*"/>
-                            <DataGridTextColumn Header="Failure reason 失败原因" Binding="{Binding FailureReason}" Width="240"/>
+                            <DataGridTextColumn Header="Package|软件" Binding="{Binding Name}" Width="200"/>
+                            <DataGridTextColumn Header="State|状态" Binding="{Binding State}" Width="160"/>
+                            <DataGridTextColumn Header="Location|位置" Binding="{Binding Location}" Width="*"/>
+                            <DataGridTextColumn Header="Failure reason|失败原因" Binding="{Binding FailureReason}" Width="240"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </TabItem>
-            <TabItem Header="5 恢复 Recovery">
+            <TabItem Header="Settings|设置">
+                <TabControl x:Name="SettingsTabs" Background="Transparent" BorderThickness="0" SelectedIndex="1">
+            <TabItem Header="Recovery|恢复">
                 <DockPanel Margin="8">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button x:Name="RecoverRefreshBtn" Content="Re-detect 重新检测（只读）" Padding="10,5" ToolTip="后台执行 whinset recover -Json：只读检测最近运行的待恢复项与重启要求"/>
-                        <Button x:Name="RecoverRetryBtn" Content="Retry 确认并重试（recover -Retry）" Padding="10,5" Margin="8,0,0,0" IsEnabled="False" Style="{StaticResource WarnBtn}" ToolTip="先 Re-detect 查看待恢复项；重试使用已校验的保存计划，可能触发一次 UAC。与当前版本不兼容时请改为重新生成计划"/>
-                        <Button x:Name="OpenRecoveryRunFolderBtn" Content="Open run folder 打开运行目录" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="RecoverRefreshBtn" Content="Refresh|重新检测" Padding="10,5"/>
+                        <Button x:Name="RecoverRetryBtn" Content="Retry recovery|重试恢复" Padding="10,5" Margin="8,0,0,0" IsEnabled="False" Style="{StaticResource WarnBtn}"/>
+                        <Button x:Name="OpenRecoveryRunFolderBtn" Content="Open run folder|打开运行目录" Padding="10,5" Margin="8,0,0,0"/>
                     </StackPanel>
-                    <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="12" Margin="0,0,0,8" DockPanel.Dock="Top">
-                        <TextBlock x:Name="RecoveryBannerText" TextWrapping="Wrap" FontWeight="SemiBold" Text="尚未检测恢复状态 Not checked yet。检测为只读；重试须经此页确认，Whinset 不会强制结束正在运行的安装器。"/>
+                    <Border Background="White" BorderBrush="#D8DED8" BorderThickness="1" Padding="12" Margin="0,0,0,8" DockPanel.Dock="Top">
+                        <TextBlock x:Name="RecoveryBannerText" TextWrapping="Wrap" FontWeight="SemiBold" Text="Not checked yet|尚未检测恢复状态"/>
                     </Border>
-                    <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="10" Margin="0,8,0,0" DockPanel.Dock="Bottom" MaxHeight="170">
+                    <Border Background="White" BorderBrush="#D8DED8" BorderThickness="1" Padding="10" Margin="0,8,0,0" DockPanel.Dock="Bottom" MaxHeight="170">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <TextBlock x:Name="RecoveryDetailText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Foreground="#374151" Text="检测结果与恢复命令显示在此处。历史运行与当前版本不兼容时，将提示重新生成计划，而不是重放旧计划。"/>
+                            <TextBlock x:Name="RecoveryDetailText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Foreground="#374151" Text=""/>
                         </ScrollViewer>
                     </Border>
                     <DataGrid x:Name="PendingGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#E3E6EB" RowHeight="28">
+                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#D8DED8" RowHeight="28">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Operation 操作" Binding="{Binding Name}" Width="200"/>
-                            <DataGridTextColumn Header="Status 状态" Binding="{Binding Status}" Width="130"/>
-                            <DataGridTextColumn Header="Privilege 权限" Binding="{Binding Privilege}" Width="110"/>
-                            <DataGridTextColumn Header="Recovery 恢复类别" Binding="{Binding RecoveryClass}" Width="140"/>
-                            <DataGridTextColumn Header="Error 错误" Binding="{Binding Error}" Width="*"/>
+                            <DataGridTextColumn Header="Operation|操作" Binding="{Binding Name}" Width="200"/>
+                            <DataGridTextColumn Header="Status|状态" Binding="{Binding Status}" Width="130"/>
+                            <DataGridTextColumn Header="Privilege|权限" Binding="{Binding Privilege}" Width="110"/>
+                            <DataGridTextColumn Header="Recovery|恢复类别" Binding="{Binding RecoveryClass}" Width="140"/>
+                            <DataGridTextColumn Header="Error|错误" Binding="{Binding Error}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </TabItem>
-            <TabItem Header="Overview 概览">
+            <TabItem Header="Overview|概览">
                 <StackPanel Margin="8">
                     <TextBlock x:Name="BrandText" TextWrapping="Wrap" Foreground="#374151"
-                        Text="Whinset — Windows Workspace Provisioning System. Deterministic Windows 11 setup plans, exact package identities, one-UAC orchestration. 确定性 Windows 11 部署计划、精确软件身份、单次 UAC 编排。"/>
-                    <TextBlock Text="Environment checks 环境检查" FontSize="15" FontWeight="SemiBold" Margin="0,18,0,8"/>
+                        Text="Whinset  ·  Windows 11"/>
+                    <TextBlock Text="Environment checks|环境检查" FontSize="15" FontWeight="SemiBold" Margin="0,18,0,8"/>
                     <DataGrid x:Name="DoctorGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#E3E6EB" RowHeight="30" MinHeight="220">
+                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#D8DED8" RowHeight="30" MinHeight="220">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Check 检查项" Binding="{Binding Name}" Width="220"/>
-                            <DataGridTextColumn Header="Status 状态" Binding="{Binding Status}" Width="120"/>
-                            <DataGridTextColumn Header="Detail 说明" Binding="{Binding Detail}" Width="*"/>
+                            <DataGridTextColumn Header="Check|检查项" Binding="{Binding Name}" Width="220"/>
+                            <DataGridTextColumn Header="Status|状态" Binding="{Binding Status}" Width="120"/>
+                            <DataGridTextColumn Header="Detail|说明" Binding="{Binding Detail}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </StackPanel>
             </TabItem>
-            <TabItem Header="Storage 存储">
-                <DockPanel Margin="8">
+            <TabItem Header="Storage|存储">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><DockPanel Margin="8" MinHeight="530">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,6">
-                        <Button x:Name="StorageReloadBtn" Content="Reload 重新读取（只读）" Padding="10,5" ToolTip="后台执行 whinset storage inspect -Json：只读，显示生效设置文件与当前草稿基线"/>
-                        <Button x:Name="StorageValidateBtn" Content="Validate 校验草稿" Padding="10,5" Margin="8,0,0,0" ToolTip="后台执行 whinset storage validate：按 plan/apply 相同规则做路径与实时卷身份校验，不写入"/>
-                        <Button x:Name="StorageSaveBtn" Content="Save 保存到生效配置" Padding="10,5" Margin="8,0,0,0" IsEnabled="False" Style="{StaticResource PrimaryBtn}" ToolTip="校验通过后，将草稿的存储布局写入生效设置文件（仅存储部分；不会迁移或删除任何数据）"/>
-                        <Button x:Name="StorageRevertBtn" Content="Discard 放弃修改" Padding="10,5" Margin="8,0,0,0" ToolTip="丢弃未保存的草稿修改，回到最近一次读取/保存的基线"/>
-                        <Button x:Name="StorageDefaultsBtn" Content="Defaults 载入默认草稿" Padding="10,5" Margin="8,0,0,0" ToolTip="后台执行 whinset storage defaults：载入出厂默认布局为草稿（仍需校验与确认保存）"/>
+                        <Button x:Name="StorageReloadBtn" Content="Reload|重新读取" Padding="10,5"/>
+                        <Button x:Name="StorageValidateBtn" Content="Validate|校验" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="StorageSaveBtn" Content="Save|保存" Padding="10,5" Margin="8,0,0,0" IsEnabled="False" Style="{StaticResource PrimaryBtn}"/>
+                        <Button x:Name="StorageRevertBtn" Content="Discard|放弃修改" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="StorageDefaultsBtn" Content="Defaults|默认草稿" Padding="10,5" Margin="8,0,0,0"/>
                     </StackPanel>
-                    <TextBlock x:Name="StorageTargetText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#6B7280" FontSize="12" Margin="0,0,0,4" Text="尚未读取存储配置 Not loaded yet。"/>
-                    <TextBlock x:Name="StorageSummaryText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#374151" Margin="0,0,0,8" Text="修改仅作用于草稿；校验通过并确认后才会写入生效设置文件。保存不会创建、迁移或删除任何软件与用户数据。"/>
+                    <TextBlock x:Name="StorageTargetText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#556760" FontSize="12" Margin="0,0,0,4" Text=""/>
+                    <TextBlock x:Name="StorageSummaryText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#374151" Margin="0,0,0,8" Text=""/>
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,2,0,8">
-                        <TextBlock Text="Re-root 整盘改用" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#6B7280"/>
+                        <TextBlock Text="Re-root|整盘改用" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#556760"/>
                         <ComboBox x:Name="StorageDriveBox" Width="150" Padding="6,4" DisplayMemberPath="Display"/>
-                        <Button x:Name="StorageRerootBtn" Content="Apply drive 应用盘符" Padding="10,4" Margin="8,0,0,0"/>
-                        <TextBlock Text="（仅替换草稿路径的盘符；不迁移已有数据）" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="#9CA3AF" FontSize="12"/>
+                        <Button x:Name="StorageRerootBtn" Content="Use drive|应用盘符" Padding="10,4" Margin="8,0,0,0"/>
+                        <TextBlock Text="Draft only. No files move.|仅修改草稿，不迁移已有数据。" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="#9CA3AF" FontSize="12"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <TextBlock Text="Role 角色" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#6B7280"/>
+                        <TextBlock Text="Role|角色" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#556760"/>
                         <ComboBox x:Name="StorageRoleBox" Width="150" Padding="6,4"/>
                         <TextBox x:Name="StoragePathBox" Width="380" Padding="6,4" Margin="8,0,0,0"/>
-                        <Button x:Name="StorageApplyPathBtn" Content="Apply 应用到草稿" Padding="10,4" Margin="8,0,0,0"/>
+                        <Button x:Name="StorageApplyPathBtn" Content="Edit draft|修改草稿" Padding="10,4" Margin="8,0,0,0"/>
                     </StackPanel>
                     <TextBlock x:Name="StorageIssueText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#B42318" Margin="0,8,0,0" Text=""/>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <TextBlock Text="Disks 磁盘" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <Button x:Name="RefreshDrivesBtn" Content="Refresh 刷新" Padding="10,4" Margin="12,0,0,0"/>
+                            <TextBlock Text="Disks|磁盘" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button x:Name="RefreshDrivesBtn" Content="Refresh|刷新" Padding="10,4" Margin="12,0,0,0"/>
                         </StackPanel>
                         <DataGrid x:Name="DisksGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" MaxHeight="160"
-                                  GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#E3E6EB" RowHeight="28">
+                                  GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#D8DED8" RowHeight="28">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Letter 盘符" Binding="{Binding Letter}" Width="100"/>
-                                <DataGridTextColumn Header="File system 文件系统" Binding="{Binding FileSystem}" Width="140"/>
-                                <DataGridTextColumn Header="Size (GB) 容量" Binding="{Binding SizeGB}" Width="120"/>
-                                <DataGridTextColumn Header="Free (GB) 剩余" Binding="{Binding FreeGB}" Width="120"/>
-                                <DataGridTextColumn Header="Free % 剩余百分比" Binding="{Binding FreePercent}" Width="*"/>
+                                <DataGridTextColumn Header="Letter|盘符" Binding="{Binding Letter}" Width="100"/>
+                                <DataGridTextColumn Header="File system|文件系统" Binding="{Binding FileSystem}" Width="140"/>
+                                <DataGridTextColumn Header="Size (GB)|容量" Binding="{Binding SizeGB}" Width="120"/>
+                                <DataGridTextColumn Header="Free (GB)|剩余" Binding="{Binding FreeGB}" Width="120"/>
+                                <DataGridTextColumn Header="Free %|剩余百分比" Binding="{Binding FreePercent}" Width="*"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>
                     <DataGrid x:Name="RootsGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#E3E6EB" RowHeight="28">
+                              GridLinesVisibility="None" HeadersVisibility="Column" Background="White" BorderBrush="#D8DED8" RowHeight="28">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Role 角色" Binding="{Binding Role}" Width="180"/>
-                            <DataGridTextColumn Header="Path 路径（草稿）" Binding="{Binding PathText}" Width="*"/>
+                            <DataGridTextColumn Header="Role|角色" Binding="{Binding Role}" Width="180"/>
+                            <DataGridTextColumn Header="Path|路径（草稿）" Binding="{Binding PathText}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                </DockPanel>
+                </DockPanel></ScrollViewer>
             </TabItem>
-            <TabItem Header="Settings 设置">
+            <TabItem Header="Configuration|配置">
                 <DockPanel Margin="8">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button x:Name="ImportBtn" Content="Import 导入配置" Padding="12,6"/>
-                        <Button x:Name="ExportBtn" Content="Export 导出配置" Padding="12,6" Margin="8,0,0,0"/>
+                        <Button x:Name="OpenSettingsFileBtn" Content="Open settings|打开配置" Margin="0,0,8,0"/>
+                        <Button x:Name="ImportBtn" Content="Import|导入配置" Padding="12,6"/>
+                        <Button x:Name="ExportBtn" Content="Export|导出配置" Padding="12,6" Margin="8,0,0,0"/>
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="12">
+                        <Border Background="White" BorderBrush="#D8DED8" BorderThickness="1" Padding="12">
                             <TextBlock x:Name="SettingsText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Text=""/>
                         </Border>
                     </ScrollViewer>
                 </DockPanel>
+            </TabItem>
+                </TabControl>
             </TabItem>
         </TabControl>
     </DockPanel>

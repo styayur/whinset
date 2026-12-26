@@ -84,6 +84,7 @@ function Invoke-WhinsetSetup {
             if ($hasWut) { $remembered+='WUTNet' }
             if ($remembered.Count) { $preferences.Selection.Packages=$remembered }
         }
+        if ($arguments.ContainsKey('ExpectedReviewHash') -and ($hasWut -or -not $hasCore)) { throw 'Only reviewed core operations are supported.' }
         $arguments.AcceptAgreements=$true
         # Explicit legacy DataRoot calls retain their compatibility behavior.
         $arguments.FreshRun=(-not [bool](Get-WhinsetStorageValue $arguments 'DataRoot' ''))
@@ -97,7 +98,11 @@ function Invoke-WhinsetSetup {
 
     if (-not $summary.StopAll -and $hasCore) {
         $ready=$null
-        try { $ready=Initialize-WhinsetPackageManager }
+        try {
+            # A reviewed run must not bootstrap or repair WinGet before consent is checked.
+            if ($arguments.ContainsKey('ExpectedReviewHash')) { $ready=[pscustomobject]@{Ready=$true;Changed=$false} }
+            else { $ready=Initialize-WhinsetPackageManager }
+        }
         catch {
             $ready=[pscustomobject]@{Ready=$false;Changed=$false;StopAll=$true;Detail=$_.Exception.Message;ErrorDetails=(ConvertTo-WhinsetErrorDetails -ErrorRecord $_ -Phase Configuration)}
         }
@@ -109,8 +114,8 @@ function Invoke-WhinsetSetup {
                 $tasks.Add((New-WhinsetSetupTask -Id 'config:winget' -Name '软件安装服务' -Status Succeeded -Phase Complete -Detail ([string]$ready.Detail)))
             }
             try {
-                $executed=$true
                 $core=Invoke-WhinsetApply @arguments
+                $executed=$true
                 foreach ($field in @('Plan','State','Paths','Report')) { $summary.$field=Get-WhinsetStorageValue $core $field $null }
                 if ($summary.State) {
                     foreach ($item in @($summary.State.Operations)) { $tasks.Add($item) }
@@ -130,6 +135,10 @@ function Invoke-WhinsetSetup {
                 }
             } catch {
                 $summary.ExitCode=1
+                if ($_.Exception.Message -like 'ReviewChanged:*') {
+                    $summary.ExitCode=2
+                    $summary.Error=$_.Exception.Message
+                }
                 $details=ConvertTo-WhinsetErrorDetails -ErrorRecord $_ -Phase Configuration
                 $tasks.Add((New-WhinsetSetupTask -Id 'setup:applications' -Name '软件安装' -Error $details.Message -ErrorDetails $details))
                 # A thrown core error may be a mutex or storage/identity failure.

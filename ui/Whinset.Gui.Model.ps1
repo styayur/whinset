@@ -194,6 +194,7 @@ function Convert-WhinsetGuiPlan {
     $summary = Get-WhinsetStorageValueSafe $document 'Summary' $null
     $requiresElevation = [bool](Get-WhinsetStorageValueSafe $summary 'RequiresElevation' $false)
     return [pscustomobject][ordered]@{
+        ReviewHash = [string](Get-WhinsetStorageValueSafe $document 'ReviewHash' '')
         PlanHash = [string](Get-WhinsetStorageValueSafe $document 'PlanHash' '')
         RunId = [string](Get-WhinsetStorageValueSafe $document 'RunId' '')
         CatalogVersion = [string](Get-WhinsetStorageValueSafe $document 'CatalogVersion' '')
@@ -234,6 +235,7 @@ function Convert-WhinsetGuiApplyResult {
         RunId = [string](Get-WhinsetStorageValueSafe $document 'RunId' '')
         PlanHash = [string](Get-WhinsetStorageValueSafe $document 'PlanHash' '')
         LogPath = [string](Get-WhinsetStorageValueSafe $document 'LogPath' '')
+        RunDirectory = [string](Get-WhinsetStorageValueSafe $document 'RunDirectory' '')
         Contract = $contract
         Items = $items
     }
@@ -277,7 +279,8 @@ function Test-WhinsetGuiPackageFilter {
     switch ($filterName) {
         'Default' { $filterOk = ($key -cin $DefaultKeys) }
         'Installed' { $filterOk = ($status -in @('Installed','AlreadyInstalled','Verified','Reused')) }
-        'NotInstalled' { $filterOk = ($status -notin @('Installed','AlreadyInstalled','Verified','Reused')) }
+        'NotInstalled' { $filterOk = ($status -eq 'Missing') }
+        'Unknown' { $filterOk = ($status -notin @('Installed','AlreadyInstalled','Verified','Reused','Missing','Checking')) }
         default { $filterOk = $true }
     }
     if (-not $filterOk) { return $false }
@@ -561,4 +564,47 @@ function Get-WhinsetGuiRecoveryGuidance {
         return 'Saved run is incompatible with this Whinset version or its plan snapshot cannot be verified. Do not force a retry: regenerate a fresh plan (Select → Review) and apply it. 历史运行与本版本不兼容或计划快照无法校验时，请勿强制重试，应重新生成计划后执行。'
     }
     return ''
+}
+
+function Read-WhinsetSelectionPreset {
+    param([string]$Path, $Catalog)
+    if ([IO.FileInfo]::new($Path).Length -gt 16384) { throw 'Preset too large.' }
+    $doc = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Path))
+    if ($doc -isnot [pscustomobject] -or ($doc.PSObject.Properties.Name | Sort-Object) -join ',' -cne 'Packages,SchemaVersion' -or
+        $doc.SchemaVersion -is [string] -or $doc.SchemaVersion -is [bool] -or $doc.SchemaVersion -ne 1 -or
+        $doc.Packages -isnot [array] -or !$doc.Packages.Count) { throw 'Expected a selection preset, version 1.' }
+    $seen = @{}
+    foreach ($key in $doc.Packages) {
+        if ($key -isnot [string] -or $key -cnotin $Catalog.Packages.Key -or $seen[$key]) { throw 'Unknown or duplicate package key.' }
+        $seen[$key]=$true
+    }
+    return $doc.Packages
+}
+
+function Save-WhinsetSelectionPreset {
+    param([string]$Path, [string[]]$Keys)
+    if (!$Keys.Count -or [IO.Path]::GetExtension($Path) -ine '.json' -or [IO.Path]::GetFileName($Path) -ieq 'settings.json') {
+        throw 'Choose packages and a separate preset JSON file.'
+    }
+    $target = [IO.Path]::GetFullPath($Path)
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+    $temp = $target + '.' + [guid]::NewGuid().ToString('N')
+    $data = [ordered]@{ SchemaVersion=1; Packages=$Keys } | ConvertTo-Json
+    [IO.File]::WriteAllText($temp,$data,[Text.UTF8Encoding]::new($false))
+    if ([IO.File]::Exists($target)) { [IO.File]::Replace($temp,$target,$target+'.bak') }
+    else { [IO.File]::Move($temp,$target) }
+}
+
+function Get-WhinsetGuiProfileKeys {
+    param($Catalog,[string]$Profile)
+    $groups = @($Catalog.Profiles[0].$Profile.Groups)
+    foreach ($p in $Catalog.Packages) {
+        if (@($p.Groups | Where-Object { $_ -in $groups }).Count) { $p.Key }
+    }
+}
+
+function Get-WhinsetGuiDiagnostics {
+    param($Summary)
+    # Strict allowlist. Never copy a free-form error, path, inventory, or command line.
+    return ([ordered]@{ ExitCode=[int]$Summary.ExitCode; Counts=$Summary.Counts; RestartRequired=[bool]$Summary.RestartRequired } | ConvertTo-Json)
 }

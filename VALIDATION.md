@@ -1,3 +1,9 @@
+# Habitation · v3.0.0-rc.1
+
+[双引擎回归与原生窗口验证](docs/acceptance/evidence/3.0.0-rc.1/verification.md) · [验收矩阵](docs/acceptance/windows-v3.0.0-rc.1.json) · [延期项 #44](https://github.com/styayur/whinset/issues/44)
+
+重新开启 3.x 开发。仅候选预发布，StableEligible=false。下文保留原周期的历史记录。
+
 # Whinset 3.0.0-beta.2 验证记录（Prerelease — Consolidation）
 
 > **3.0 开发周期收口（2026-12-26）**：`v3.0.0-beta.2` 是 3.0 路线**最后一个公开预发布**；稳定推荐版本仍为 `v2.6.0`（Latest），本项目进入低频维护阶段，不再规划新预发布或短期功能版本。收口提交在本机 Windows 11（10.0.26300）对全部 12 个测试套件在 Windows PowerShell 5.1 与 PowerShell 7 双引擎复跑通过（结果见 [3.0 周期收口复核](#30-周期收口复核2026-12-26)）；验收矩阵中 8 项 NOT RUN 实机验收（W1–W8）归并至长期维护 Issue [#44](https://github.com/styayur/whinset/issues/44)，本文件下方各节继续作为 beta.2 发行时的完整验证证据保留。

@@ -45,6 +45,43 @@ try {
     $xamlPath = Join-Path $root 'ui/Whinset.Gui.xaml'
     $launcherPath = Join-Path $root 'Whinset-GUI.cmd'
 
+    Test 'Selection presets are strict data, distinct from settings and combined by catalog groups' {
+        $catalog=Get-WhinsetGuiCatalog (Join-Path $root 'config/packages.json')
+        $descriptions=Get-Content (Join-Path $root 'ui/descriptions.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+        foreach ($key in $catalog.Packages.Key) { Assert ($descriptions.$key.Split('|').Count -eq 2) $key }
+        Assert ('Git' -in @(Get-WhinsetGuiProfileKeys $catalog developer))
+        Assert ('SevenZip' -in @(Get-WhinsetGuiProfileKeys $catalog minimal))
+        $dest=Join-Path $testRoot 'selection.json'
+        Save-WhinsetSelectionPreset $dest @('Git','uv')
+        Assert ((@(Read-WhinsetSelectionPreset $dest $catalog) -join ',') -eq 'Git,uv')
+        foreach ($bad in @('["Git","Git"]','["Unlisted"]','"Git"','["Git"],"Command":"bad"')) {
+            Write-TestUtf8 $dest ('{"SchemaVersion":1,"Packages":'+$bad+'}')
+            Assert-Throws { Read-WhinsetSelectionPreset $dest $catalog }
+        }
+        $summary=Get-WhinsetGuiContractSummary -FailureReason 'sensitive' -LogPath 'private' -Items @([pscustomobject]@{State='InstallFailed'})
+        $text=Get-WhinsetGuiDiagnostics $summary
+        Assert ($text -notmatch 'sensitive|private' -and ($text|ConvertFrom-Json).Counts.InstallFailed -eq 1)
+    }
+
+    Test 'Consent changes with actions, warnings and location but tolerates fresh run identity' {
+        Import-Module (Join-Path $root 'src/Whinset.psd1') -Force
+        & (Get-Module Whinset) {
+            $p=[pscustomobject]@{ Identity=[ordered]@{SessionId='a';Request='D:\apps'}; Summary=@{}; Warnings=@(); Blockers=@()
+                Operations=@([pscustomobject]@{Id='Git';Action='none';InventoryStatus='Installed'}) }
+            $h=Get-WhinsetReviewHash $p
+            $p.Identity.SessionId='b'
+            if ($h -ne (Get-WhinsetReviewHash $p)) { throw 'Session affects consent' }
+            $p.Identity.Request='E:\apps'
+            if ($h -eq (Get-WhinsetReviewHash $p)) { throw 'Storage ignored' }
+            $p.Identity.Request='D:\apps'
+            $p.Operations[0].Action='install'
+            if ($h -eq (Get-WhinsetReviewHash $p)) { throw 'Action ignored' }
+            $p.Operations[0].Action='none'
+            $p.Warnings=@('changed')
+            if ($h -eq (Get-WhinsetReviewHash $p)) { throw 'Warning ignored' }
+        }
+    }
+
     Test 'GUI view and model scripts parse without errors' {
         foreach ($path in @($viewPath, $modelPath)) {
             $tokens = $null; $errors = $null
@@ -308,7 +345,7 @@ try {
         }
     }
 
-    Test 'Five workflow tabs are ordered Select, Review, Execute, Result, Recovery with honest initial banners' {
+    Test 'Four workflow tabs and unified settings include recovery with honest initial banners' {
         if (-not $script:isWindowsHost) { Skip-Test 'WPF requires Windows' }
         if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { Skip-Test 'XamlReader.Load requires an STA thread' }
         Add-Type -AssemblyName WindowsBase, PresentationFramework, PresentationCore
@@ -317,9 +354,10 @@ try {
         $tabs = $window.FindName('MainTabs')
         Assert ($null -ne $tabs) 'MainTabs missing'
         $headers = @($tabs.Items | ForEach-Object { [string]$_.Header })
-        Assert ($headers.Count -eq 8) "Expected 8 tabs, found $($headers.Count)"
-        Assert ($headers[0] -like '1 *Select*' -and $headers[1] -like '2 *Review*' -and $headers[2] -like '3 *Execute*' -and $headers[3] -like '4 *Result*' -and $headers[4] -like '5 *Recovery*') "Unexpected five-stage headers: $($headers -join ' | ')"
-        Assert ($headers[5] -like '*Overview*' -and $headers[6] -like '*Storage*' -and $headers[7] -like '*Settings*') "Auxiliary tabs changed order: $($headers -join ' | ')"
+        Assert ($headers.Count -eq 5)
+        Assert (($headers -join ',') -like '1*Select*,2*Review*,3*Deploy*,4*Result*,Settings*')
+        $aux = $window.FindName('SettingsTabs')
+        Assert (($aux.Items.Header -join ',') -like 'Recovery*,Overview*,Storage*,Configuration*')
         $resultText = [string]$window.FindName('ResultBannerText').Text
         Assert ($resultText -match 'Not run' -and $resultText -match '尚未执行') "Initial Result banner must be honest: $resultText"
         $recoveryText = [string]$window.FindName('RecoveryBannerText').Text
@@ -340,7 +378,8 @@ try {
         Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'All' }).Count -eq 3)
         Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'Default' }).Count -eq 3)
         Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'Installed' }).Count -eq 1)
-        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'NotInstalled' }).Count -eq 2)
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'NotInstalled' }).Count -eq 1)
+        Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Filter 'Unknown' }).Count -eq 1)
         Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Text 'github' -Filter 'Default' }).Count -eq 1)
         Assert (@($rows | Where-Object { Test-WhinsetGuiPackageFilter -Row $_ -Text 'zzz-none' }).Count -eq 0)
     }

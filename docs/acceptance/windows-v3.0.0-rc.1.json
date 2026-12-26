@@ -1,0 +1,79 @@
+{
+  "Release": "v3.0.0-rc.1",
+  "StableEligible": false,
+  "PolicyNote": "Prerelease only. Latest stays v2.6.0. Issue #44 remains open. Isolated checks cannot certify deployment.",
+  "Checks": [
+    {
+      "Id": "P1",
+      "Name": "Windows PowerShell 5.1 regression, contract, storage, security and GUI",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-rc.1/verification.md"
+    },
+    {
+      "Id": "P2",
+      "Name": "PowerShell 7 regression, contract, storage, security and GUI",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-rc.1/verification.md"
+    },
+    {
+      "Id": "G1",
+      "Name": "Non-destructive WPF interaction and rendering",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-rc.1/verification.md"
+    },
+    {
+      "Id": "S1",
+      "Name": "PSScriptAnalyzer Error and catalog cycles",
+      "Status": "PASS",
+      "Evidence": "docs/acceptance/evidence/3.0.0-rc.1/verification.md"
+    },
+    {
+      "Id": "W1",
+      "Name": "Real package installation (apply) initiated from the GUI Start button (actual download and install of packages)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W2",
+      "Name": "Real same-user UAC accept and deny prompt clicks triggered via GUI elevated apply, including the end-to-end unconditional elevation.denied run-record event added in beta.2",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W3",
+      "Name": "Clean-machine Windows 11 end-to-end provisioning (GUI and fresh ZIP bootstrap on a machine without dev tools)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W4",
+      "Name": "GUI storage save applied to the machine's daily-driver live settings file (verified only against a sandboxed WHINSET_STORAGE_CONFIG target; live settings hash confirmed unchanged)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W5",
+      "Name": "Real reboot continuation (3010 -> recover -Retry), network interruption/resume recovery, and installer interruption recovery on real installs (host has a pending reboot; it was not performed)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W6",
+      "Name": "Authenticode code signing of Whinset scripts and the release ZIP (unsigned prerelease)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W7",
+      "Name": "Physical volume hot-plug/volume-swap revalidation of cached volume identity (code path reviewed in beta.2; requires physically swapping disks)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    },
+    {
+      "Id": "W8",
+      "Name": "Reproducible network tests for per-hop redirect rejection and Content-Range boundary refusal (would require a real/mocked redirect server or a test seam in the production allowlist; final files remain covered by pinned SHA-256)",
+      "Status": "NOT RUN",
+      "Evidence": null
+    }
+  ]
+}

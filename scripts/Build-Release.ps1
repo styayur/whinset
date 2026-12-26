@@ -24,7 +24,7 @@ $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('Whinset-stage-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 try {
-    foreach ($file in @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','Run.bat','Start-Whinset.cmd','Prepare-Whinset.cmd','Open-DevShell.cmd','START-HERE.zh-CN.txt','README.md','VALIDATION.md','LICENSE','CONTRIBUTING.md','SECURITY.md','AGENTS.md','index.html','.nojekyll','Setupnewpc.ps1','SetupNewPC_Optimized.ps1','Install-Applications.WithConfirmation.ps1','Whinset-GUI.cmd')) {
+    foreach ($file in @('whinset.ps1','whinset.cmd','whinset.sh','whinset.nu','Run.bat','Start-Whinset.cmd','Prepare-Whinset.cmd','Open-DevShell.cmd','START-HERE.zh-CN.txt','README.md','README.zh-CN.md','CHANGELOG.md','VALIDATION.md','LICENSE','CONTRIBUTING.md','SECURITY.md','AGENTS.md','index.html','.nojekyll','Setupnewpc.ps1','SetupNewPC_Optimized.ps1','Install-Applications.WithConfirmation.ps1','Whinset-GUI.cmd')) {
         $source = Join-Path $root $file
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $stage $file) -Force }
     }
@@ -40,7 +40,7 @@ try {
         $source = Join-Path $root ('docs/' + $name)
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $docsStage $name) -Force }
     }
-    foreach ($relative in @("releases/$Version.md", "acceptance/windows-$Version.json", "acceptance/reconcile-$($script:WhinsetVersion)")) {
+    foreach ($relative in @("releases/$Version.md", "acceptance/windows-$Version.json", "acceptance/evidence/$($script:WhinsetVersion)", "assets/gui-habitation.png", "acceptance/reconcile-$($script:WhinsetVersion)")) {
         $source = Join-Path $root ('docs/' + $relative)
         if (Test-Path -LiteralPath $source) {
             $destination = Join-Path $docsStage $relative

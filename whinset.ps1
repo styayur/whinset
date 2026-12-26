@@ -106,6 +106,7 @@ param(
     [string]$ArtifactDirectory = '',
     [switch]$Retry,
     [string]$EventsPath = '',
+    [string]$ExpectedReviewHash = '',
     [Alias('?')][switch]$Help
 )
 $ErrorActionPreference = 'Stop'

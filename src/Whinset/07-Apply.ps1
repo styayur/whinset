@@ -593,11 +593,15 @@ function Invoke-WhinsetApply {
         [ValidateRange(30,14400)][int]$InstallTimeoutSeconds = 3600,
         [switch]$AcceptAgreements,
         [string]$StateDirectory = '',
+        [string]$ExpectedReviewHash = '',
         [switch]$FreshRun
     )
     if (-not $CatalogPath) { $CatalogPath = Join-Path (Get-WhinsetRepositoryRoot) 'config\packages.json' }
     $sessionId = if ($FreshRun) { [guid]::NewGuid().ToString('N') } else { '' }
     $plan = New-WhinsetPlan -CatalogPath $CatalogPath -Profile $Profile -Package $Package -Exclude $Exclude -Group $Group -IncludePersonal:$IncludePersonal -SkipStoreApps:$SkipStoreApps -Stage $Stage -ConfigureEnvironment:$ConfigureEnvironment -DataRoot $DataRoot -Storage $Storage -AllowSystemInstall:$AllowSystemInstall -PythonVersion $PythonVersion -SkipCondaInit:$SkipCondaInit -EnableWsl:$EnableWsl -EnableDocker:$EnableDocker -DockerSmokeTest:$DockerSmokeTest -ApplicationsOnly:$ApplicationsOnly -MaxAttempts $MaxAttempts -InstallTimeoutSeconds $InstallTimeoutSeconds -AcceptAgreements -SessionId $sessionId
+    if ($ExpectedReviewHash -and ($plan.Blockers.Count -or (Get-WhinsetReviewHash $plan) -cne $ExpectedReviewHash)) {
+        throw 'ReviewChanged: Generate and review a fresh plan before deployment.'
+    }
     if (-not $StateDirectory) {
         if ($plan.Storage.Enabled) { $StateDirectory = $plan.Storage.State }
         else { $StateDirectory = Get-WhinsetDefaultStateRoot }

@@ -1,4 +1,8 @@
-# Whinset CLI — 2.6.0
+# Whinset CLI
+
+## Habitation 审阅一致性
+
+`plan -Json` 增加 `ReviewHash`。脚本可在人工审阅后对相同参数的 `apply` 添加 `-ExpectedReviewHash <ReviewHash> -AcceptAgreements`。只用于核心软件操作。执行重新取证，比较目录、选择、卷绑定、环境身份、观测、操作、摘要与警告，不含新会话随机编号。变化或阻断时退出 2，须重新审阅。不会用该值替代可信 PlanHash 或提权验证。CLI 原调用方式仍可用。
 
 CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；普通双击使用见 [README](../README.md)。
 
