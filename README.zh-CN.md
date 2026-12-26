@@ -25,10 +25,7 @@
 ### 稳定版与预发布版本
 
 - **稳定版 Latest —— `v2.6.0`（推荐日常使用）**：从 [最新 Release](https://github.com/styayur/whinset/releases/latest) 下载 `Whinset-v2.6.0.zip`，解压后双击 `Run.bat`。
-- **预发布 Beta —— `v3.0.0-beta.2`（Consolidation）**：GitHub 公开 **Prerelease**，**不会**把 `Latest` 从 `v2.6.0` 抢走。从[标签发布页](https://github.com/styayur/whinset/releases/tag/v3.0.0-beta.2)下载 `Whinset-v3.0.0-beta.2-windows.zip`（并用随附 `SHA256SUMS.txt` 核对哈希），解压到非系统目录后双击 `Whinset-GUI.cmd`。原生 WPF 界面把全部 CLI 调用（doctor/plan/status/cancel/recover/storage）改为后台子进程异步引擎（不阻塞窗口、按类去重、超时如实终止并显示、计划随配置/选择变更自动作废），Storage 页可编辑草稿并按与 `plan`/`apply` 完全相同的规则校验路径与实时卷身份（绝不静默回退 C 盘；确认后仅替换 `Storage` 段、原子写入保留 `.bak`、保存后计划作废），新增独立 **恢复 Recovery** 页（只读重测、确认后同版本 `recover -Retry`），主流程为 **选择 Select → 审阅 Review → 执行 Execute → 结果 Result → 恢复 Recovery** 五阶段。脚本与压缩包**未做 Authenticode 代码签名**；GUI 内真实安装、真实 UAC 弹窗点击、干净机端到端安装、把存储设置保存到日常生效配置、卷热插拔重验与重启续跑在[验收矩阵](docs/acceptance/windows-v3.0.0-beta.2.json)中如实标为 **NOT RUN**。
-- 上一预发布 `v3.0.0-beta.1`（Orchestration，资产名 `Whinset-v3.0.0-beta.1-windows.zip`）引入四阶段界面、12 领域可靠性审计与 Agent 自动化文档；更早的 `v3.0.0-alpha.1`（Manifestation，资产名 `Whinset-v3.0.0-alpha.1.zip`）首次引入六标签 WPF 界面。由于可信计划的版本门校验，beta.1/alpha.1 保存的计划不能在 beta.2 上直接重放（请重新 `plan` 或使用预设）。GUI 与 `Run.bat`、CLI 并存，不执行导入的配置文件，也不强制结束正在运行的安装器。详见 [GUI 指南](docs/gui.md)、[安装可靠性审计](docs/install-reliability.md)与 [Agent 自动化指南](docs/agent-automation.md)。
-
-- **项目状态（2026-12-26）**：3.0 开发周期已收口。`v3.0.0-beta.2` 是本周期**最后一个公开预发布**，项目进入低频维护阶段，不再规划 Alpha/Beta/RC 或短期功能版本。验收矩阵中 8 项 NOT RUN 实机验收（真实安装、UAC 点击、干净机端到端、重启续跑、热插拔换卷、代码签名、网络分支测试）归并至长期维护 Issue [#44](https://github.com/styayur/whinset/issues/44) 集中跟踪。
+- **[候选预发布 Habitation v3.0.0-rc.1](https://github.com/styayur/whinset/releases/tag/v3.0.0-rc.1)** 尚未签名。用 `SHA256SUMS.txt` 核对 `Whinset-v3.0.0-rc.1.zip` 后单独解压，双击 `Whinset-GUI.cmd`。叠加预设后审阅自动生成的计划，确认部署，再查看结果。导入预设只改变勾选。升级后请重新生成计划。[验收矩阵](docs/acceptance/windows-v3.0.0-rc.1.json) · [延期项目](https://github.com/styayur/whinset/issues/44)
 
 主界面示例：
 

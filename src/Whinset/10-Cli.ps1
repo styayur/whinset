@@ -57,6 +57,7 @@ function Invoke-Whinset {
         [string]$ArtifactDirectory = '',
         [switch]$Retry,
         [string]$EventsPath = '',
+        [string]$ExpectedReviewHash = '',
         [Alias('?')][switch]$Help
     )
     $commandKey = [string]$Command
@@ -78,6 +79,10 @@ function Invoke-Whinset {
         if ($Stage -notin @('Auto','WindowsBase','Development')) { throw 'Stage must be Auto, WindowsBase or Development.' }
         if ($MaxAttempts -lt 1 -or $MaxAttempts -gt 5) { throw 'MaxAttempts must be between 1 and 5.' }
         if ($InstallTimeoutSeconds -lt 30 -or $InstallTimeoutSeconds -gt 14400) { throw 'InstallTimeoutSeconds must be between 30 and 14400.' }
+        if ($PSBoundParameters.ContainsKey('ExpectedReviewHash') -and
+            ($commandKey -ne 'apply' -or $ExpectedReviewHash -cnotmatch '\A[0-9a-f]{64}\z' -or -not $AcceptAgreements -or 'WUTNet' -in $Package)) {
+            throw 'ExpectedReviewHash requires apply -AcceptAgreements and a valid review digest for core packages.'
+        }
         if ($Help -or $commandKey -eq 'help') {
             $helpTopic = $Topic
             if ($commandKey -eq 'help') { $helpTopic = $Topic } else { $helpTopic = $Command }
@@ -156,7 +161,9 @@ function Invoke-Whinset {
             }
             'plan' {
                 $plan = New-WhinsetPlan -CatalogPath $ConfigPath -Profile $Profile -Package $Package -Exclude $Exclude -Group $Group -IncludePersonal:$IncludePersonal -SkipStoreApps:$SkipStoreApps -Stage $Stage -ConfigureEnvironment:$ConfigureEnvironment -DataRoot $DataRoot -Storage $Storage -AllowSystemInstall:$AllowSystemInstall -PythonVersion $PythonVersion -SkipCondaInit:$SkipCondaInit -EnableWsl:$EnableWsl -EnableDocker:$EnableDocker -DockerSmokeTest:$DockerSmokeTest -ApplicationsOnly:$ApplicationsOnly -MaxAttempts $MaxAttempts -InstallTimeoutSeconds $InstallTimeoutSeconds -Offline:$Offline
-                if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $plan -Depth 60) } else { Write-WhinsetPlanHuman -Plan $plan -Detailed:$Detailed }
+                if ($Json) {
+                    $plan | Add-Member -NotePropertyName ReviewHash -NotePropertyValue (Get-WhinsetReviewHash $plan)
+                    Write-Output (ConvertTo-WhinsetJson -Value $plan -Depth 60) } else { Write-WhinsetPlanHuman -Plan $plan -Detailed:$Detailed }
             }
             'apply' {
                 $applyArguments=@{
@@ -168,6 +175,7 @@ function Invoke-Whinset {
                     ApplicationsOnly=[bool]$ApplicationsOnly;MaxAttempts=$MaxAttempts;InstallTimeoutSeconds=$InstallTimeoutSeconds
                     StateDirectory=$StateDirectory
                 }
+                if ($ExpectedReviewHash) { $applyArguments.ExpectedReviewHash = $ExpectedReviewHash }
                 $result=Invoke-WhinsetSetup -Settings $resolvedDesktopSettings -ApplyArguments $applyArguments -ArtifactDirectory $ArtifactDirectory -Offline:$Offline
                 $exitCode=[int]$result.ExitCode
                 if ($Json) {

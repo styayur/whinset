@@ -2,7 +2,7 @@
 
 ## Supported version
 
-Security fixes target the current `main` branch. The latest public prerelease is `v2.0.0-rc.2`; final v2 certification remains pending. Historical RC.1 assets remain immutable.
+Security fixes target the current `main` branch. Stable Latest is `v2.6.0`. New 3.x builds are unsigned prereleases. Historical assets remain immutable.
 
 ## Report privately
 

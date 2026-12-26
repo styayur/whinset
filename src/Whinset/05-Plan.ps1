@@ -445,3 +445,20 @@ function Get-WhinsetTrustedPlan {
     if ((Get-WhinsetCanonicalJson $storedGraph) -cne (Get-WhinsetCanonicalJson $trustedGraph) -or (@($stored.Order) -join "`n") -cne (@($rebuilt.Order) -join "`n")) { throw 'Serialized operation graph differs from trusted reconstruction.' }
     return $rebuilt
 }
+
+# Separate consent from worker authorization. A new run gets a fresh SessionId,
+# but must still match the reviewed decisions, including legacy inventory actions.
+function Get-WhinsetReviewHash {
+    param([Parameter(Mandatory)]$Plan)
+    $decision = [ordered]@{}
+    foreach ($key in $Plan.Identity.Keys) {
+        if ($key -ne 'SessionId') { $decision[$key] = $Plan.Identity[$key] }
+    }
+    $decision.Summary = $Plan.Summary
+    $decision.Warnings = @($Plan.Warnings)
+    $decision.Blockers = @($Plan.Blockers)
+    $decision.Steps = @($Plan.Operations | ForEach-Object {
+        [ordered]@{ Id=$_.Id; Action=$_.Action; InventoryStatus=$_.InventoryStatus }
+    })
+    return Get-WhinsetHashText (Get-WhinsetCanonicalJson $decision)
+}
