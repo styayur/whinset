@@ -36,11 +36,11 @@ try {
     # the repository instead of competing with the current startup instructions.
     $docsStage = Join-Path $stage 'docs'
     New-Item -ItemType Directory -Path $docsStage -Force | Out-Null
-    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','interface-contract.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md','gui.md','install-reliability.md','agent-automation.md')) {
+    foreach ($name in @('README.zh-CN.md','GENESIS.zh-CN.md','FOUNDATION.zh-CN.md','CHANGES-light.md','cli.md','interface-contract.md','security-model.md','configuration.md','operations.md','package-resolution.md','recovery.md','shell-compatibility.md','script-boundaries.md','bootstrap.md','gui.md','workspace.md','install-reliability.md','agent-automation.md')) {
         $source = Join-Path $root ('docs/' + $name)
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $docsStage $name) -Force }
     }
-    foreach ($relative in @("releases/$Version.md", "acceptance/windows-$Version.json", "acceptance/evidence/$($script:WhinsetVersion)", "assets/gui-habitation.png", "acceptance/reconcile-$($script:WhinsetVersion)")) {
+    foreach ($relative in @("releases/$Version.md", "acceptance/windows-$Version.json", "acceptance/evidence/$($script:WhinsetVersion)", "assets/gui-habitation.png", "assets/gui-topology.png", "acceptance/reconcile-$($script:WhinsetVersion)")) {
         $source = Join-Path $root ('docs/' + $relative)
         if (Test-Path -LiteralPath $source) {
             $destination = Join-Path $docsStage $relative

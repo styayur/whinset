@@ -146,3 +146,7 @@
 ```
 
 非交互自动化只需要：CLI（`-Json` 结果契约）、事件文件（`events.jsonl`）、退出码、配置 JSON。不需要 MCP、常驻服务或后台网络进程。
+
+## Topology 增量接口
+
+`workspace` 沿用 Ok、ExitCode、Error 与版本化会话事件。目录结果使用独立的 Items 和 ReviewHash，不进入软件执行契约。软件 plan -Json 从 Habitation 起另有 ReviewHash。PlanHash、ContractVersion 与 EventProtocolVersion 不变。参见[蓝图](workspace.md)。

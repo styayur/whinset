@@ -571,7 +571,9 @@ function Get-WhinsetGuiRecoveryGuidance {
 function Read-WhinsetSelectionPreset {
     param([string]$Path, $Catalog)
     if ([IO.FileInfo]::new($Path).Length -gt 16384) { throw 'Preset too large.' }
-    $doc = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Path))
+    $text=[IO.File]::ReadAllText($Path)
+    if (!$text.TrimStart().StartsWith('{')) { throw 'Expected a JSON object.' }
+    $doc = ConvertFrom-Json -InputObject $text
     if ($doc -isnot [pscustomobject] -or ($doc.PSObject.Properties.Name | Sort-Object) -join ',' -cne 'Packages,SchemaVersion' -or
         $doc.SchemaVersion -is [string] -or $doc.SchemaVersion -is [bool] -or $doc.SchemaVersion -ne 1 -or
         $doc.Packages -isnot [array] -or !$doc.Packages.Count) { throw 'Expected a selection preset, version 1.' }

@@ -1,44 +1,40 @@
 # Whinset
 
-**Whinset — Windows Workspace Provisioning System.** Deterministic Windows 11 workspace provisioning with exact package identities and one same-user UAC orchestration. Whinset checks installed packages before installing missing ones and prefers a non-system drive for supported paths — it is not a package-manager front-end or a system optimizer.
+Restore your software, development tools and working folders after a fresh Windows 11 setup. Whinset checks for existing installations, keeps verified copies and prefers a non-system drive wherever installers support it.
 
-[Download the full ZIP](https://github.com/styayur/whinset/releases/latest) · [简体中文](https://github.com/styayur/whinset/blob/main/README.zh-CN.md)
+[Download stable](https://github.com/styayur/whinset/releases/latest) · [简体中文](README.zh-CN.md) · [Website](https://styayur.github.io/whinset/)
 
-[![Latest release](https://img.shields.io/github/v/release/styayur/whinset?display_name=release&label=release)](https://github.com/styayur/whinset/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+## Start on a new PC
 
-<a id="风险与适用边界"></a>
+1. Complete Windows setup. Have Windows PowerShell 5.1, WinGet 1.8 or later, internet access and a persistent non-system NTFS volume ready. Back up important files.
+2. For daily use choose stable **v2.6.0**. Extract the complete `Whinset-v2.6.0.zip` to a folder you will keep. Open `Run.bat`, press **2** to select software or **Q** to quit.
+3. Review your choices before pressing Enter. Approve machine-level work through UAC with the same account. Press **3** to view logs. Check actual verification results after installation.
 
-## Before you start
+## Restore a selection in the GUI
 
-Use a Windows 11 desktop after initial setup, Windows PowerShell 5.1 and WinGet 1.8 or later. If WinGet is missing, follow the App Installer prompts. Keep a persistent non-system NTFS volume (default `D:`) and an internet connection available. Optional offline media can be disconnected.
+These **public prereleases** are unsigned. [Real deployment acceptance is pending](https://github.com/styayur/whinset/issues/44). Compare `Get-FileHash` against `SHA256SUMS.txt`, extract separately and open `Whinset-GUI.cmd`.
 
-Third-party installers can change services, startup entries, the registry and PATH. Back up important data first. There is no general rollback.
+| Preview | Use it for | Full archive |
+| --- | --- | --- |
+| [Habitation · v3.0.0-rc.1](https://github.com/styayur/whinset/releases/tag/v3.0.0-rc.1) | Software selection and deployment review | `Whinset-v3.0.0-rc.1.zip` |
+| [Topology · v3.1.0-beta.1](https://github.com/styayur/whinset/releases/tag/v3.1.0-beta.1) | Includes Habitation plus directory blueprints and snapshots | `Whinset-v3.1.0-beta.1-windows.zip` |
 
-## Review and run
-
-1. Extract the full release ZIP to a folder you will keep.
-2. Double-click `Run.bat`. Press **2** to choose software or **Q** to quit.
-3. Review the selection before pressing **Enter** to install it. Approve machine-level changes through Windows UAC with the same user account.
-4. Press **3** to view logs. Review `session.log` and `result.json` and redact personal details before sharing them.
-
-Whinset keeps verified installations, respects hash and signature failures and leaves restarts to you. It does not automatically uninstall software, delete user files or reset permissions across a shared directory.
+Combine Basic, Development, AI and Engineering profiles, then adjust individual items. Save as mine or export a selection to another PC. Import changes only the checkboxes. Review automatically builds the plan. Check actions, locations and privileges, then confirm deployment. Results include failure reasons, local logs and a summary safe to copy.
 
 <a id="软件在哪里数据在哪里"></a>
 
-## Storage
+## Create folders on a non-system drive
 
-Software normally goes under `D:\apps`, state under `D:\data\whinset` and caches under `D:\cache`. A missing or replaced bound volume stops affected operations. Windows metadata and installers with fixed paths may still write to the system drive.
+In Topology open **Settings → Workspace**. Pick a drive and a role, add a layout, edit paths or uncheck items. Preview before confirming. Only missing directories and their parents are created. No software selection is required. Resolve conflicts or changed volume identities before retrying. Whinset never moves files, redirects Windows folders or changes partitions. [Examples and CLI](docs/workspace.md)
 
-### Stable vs. Beta releases
+Software defaults to `D:\apps`, state to `D:\data\whinset` and caches to `D:\cache`. These are configurable examples. Software storage settings are separate from the directory blueprint. Optional archive media can stay offline.
 
-- **Stable Latest — `v2.6.0`**: the recommended release for everyday use. Download from [Latest Release](https://github.com/styayur/whinset/releases/latest) (`Whinset-v2.6.0.zip`). Use `Run.bat` or the CLI.
-- **[Habitation v3.0.0-rc.1](https://github.com/styayur/whinset/releases/tag/v3.0.0-rc.1)** is an unsigned release candidate. Verify `Whinset-v3.0.0-rc.1.zip` against `SHA256SUMS.txt`, extract separately and run `Whinset-GUI.cmd`. Combine profiles, review the generated plan, confirm deployment and check results. Importing a selection never installs software. Re-plan after upgrades. [Acceptance](docs/acceptance/windows-v3.0.0-rc.1.json) · [Deferred checks](https://github.com/styayur/whinset/issues/44)
+<a id="风险与适用边界"></a>
 
-Guides: [GUI](docs/gui.md) · [Install reliability](docs/install-reliability.md) · [Agent & automation](docs/agent-automation.md)
+## Before deployment
 
-[Configuration](docs/configuration.md) · [CLI](docs/cli.md) · [Recovery](docs/recovery.md) · [Security model](docs/security-model.md) · [Validation](VALIDATION.md) · [Changes](docs/CHANGES-light.md)
+Third-party installers may change services, startup entries, the registry or PATH and may write to the system drive. There is no universal rollback. Whinset never automatically uninstalls software, deletes user files or forces restarts. Inspect personal paths and inventory before sharing logs or snapshots. Upgrade by extracting into a new folder and building a fresh plan. Keep the original version for recovery.
 
-## License
+[GUI](docs/gui.md) · [CLI](docs/cli.md) · [Configuration](docs/configuration.md) · [Recovery](docs/recovery.md) · [Architecture](docs/script-boundaries.md) · [Agent automation](docs/agent-automation.md) · [Security model](docs/security-model.md) · [Validation](VALIDATION.md) · [History](CHANGELOG.md)
 
-[MIT](LICENSE) © 2026 styayur. Third-party software retains its own licenses. The repository does not distribute third-party installers.
+[MIT](LICENSE) © 2026 styayur. Third-party software retains its own licenses. No third-party installers are bundled.

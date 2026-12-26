@@ -12,6 +12,7 @@ Usage:
   whinset doctor [-Json]
   whinset resolve <query> [-Json]
   whinset recover [-RunId <id>] [-Retry] [-Json]
+  whinset workspace [inspect|plan|validate|import|export|apply|snapshot] [-BlueprintPath <json>] [-Json]
   whinset storage [inspect|validate|save|defaults] [-SettingsPath <draft.json>] [-Json]
   whinset install-cli [-SettingsPath config/genesis.json]
   whinset genesis inspect|prepare|resume [-SettingsPath <json>] [-HandoffPath <json>] [-Json]
@@ -56,17 +57,18 @@ Examples:
   whinset doctor
   whinset recover -Retry
 
-Topics: plan, apply, status, doctor, resolve, recover, storage, install-cli, version, foundation, update, genesis, migration, security, cancel, contract, events, exit-codes, automation.
+Topics: plan, apply, status, doctor, resolve, recover, storage, workspace, install-cli, version, foundation, update, genesis, migration, security, cancel, contract, events, exit-codes, automation.
 Run 'whinset help apply', 'whinset help security', 'whinset help exit-codes' or 'whinset help automation' for details.
 "@
     }
     switch ($topicKey) {
         'plan' { return "whinset plan`n`nBuilds and validates a deterministic execution plan without creating installation run state or requesting UAC; a session log is saved. WinGet inventory is read-only. Use -Offline to skip inventory." }
-        'apply' { return "whinset apply`n`nRebuilds the plan, executes user operations in the current user context, then performs every elevated operation in one elevated worker. UAC is requested once only when elevated work remains. Exit 3010 means restart and then run 'whinset recover -Retry'." }
+        'apply' { return "Optional -ExpectedReviewHash <plan.ReviewHash> requires -AcceptAgreements and a freshly matching core plan.`nwhinset apply`n`nRebuilds the plan, executes user operations in the current user context, then performs every elevated operation in one elevated worker. UAC is requested once only when elevated work remains. Exit 3010 means restart and then run 'whinset recover -Retry'." }
         'status' { return "whinset status [-RunId <id>]`n`nShows the latest or selected run, operation results, recovery state and read-only legacy SetupNewPC state." }
         'doctor' { return "whinset doctor`n`nRuns read-only environment checks for Windows 11, architecture, PowerShell, WinGet, sources, catalog, plan engine, state compatibility and restart state." }
         'resolve' { return "whinset resolve <query>`n`nShows package Keys, names, vendors, exact Source:Id identities, architecture, scope and privilege. Display names are never accepted as installation selectors." }
         'recover' { return "whinset recover [-RunId <id>] [-Retry]`n`nShows pending operations and recovery limits. -Retry uses the saved, reconstructed and hash-verified plan. If a restart is still required in the same boot, it returns 3010 instead of continuing." }
+        'workspace' { return 'workspace inspect lists eligible drives. Choose -Drive F -Role Workspace with export -OutputPath draft.json, or supply -BlueprintPath to import, validate, plan or export. Directory-only apply requires -BlueprintPath, -ConfirmCreate and -ExpectedReviewHash from the current plan. snapshot [-BlueprintPath file] [-OutputPath new.json] observes installed software without running it.' }
         'storage' { return "whinset storage inspect|validate|save|defaults [-SettingsPath <draft.json>]`n`nReads, validates and saves the managed storage settings document (state-root settings.json, or WHINSET_STORAGE_CONFIG when set). validate and save take a candidate layout from -SettingsPath or an inline -Storage object, rebind volumes live, and never create, move or delete managed directories, software or user data beyond the state directory that hosts the settings file. LegacyDataRoot layouts are read-only here. A successful save invalidates previously generated plans." }
         'foundation' { return "whinset foundation plan|apply|doctor|fetch|repair`nDefault Foundation: PowerShell7, ClashVerge, Bitwarden. -Profile WHUT adds WUTNet; -Package selects individual capabilities. Shares -SettingsPath/Storage with development; explicit -DataRoot keeps legacy layout. Fetch downloads pinned assets, never runs installers. -Offline accepts local pinned WUTNet only and verifies local rescue assets. Read README.md." }
         'update' { return "whinset update check|plan|apply`nFoundation maintenance only. Default check inspects installed capabilities and reviewed pins. Apply executes the requested update; WUTNet can only move to a reviewed pin, PowerShell7 uses exact WinGet upgrade, Bitwarden/Clash retain native update. No subscription or password access." }

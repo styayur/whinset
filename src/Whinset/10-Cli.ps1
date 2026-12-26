@@ -58,6 +58,11 @@ function Invoke-Whinset {
         [switch]$Retry,
         [string]$EventsPath = '',
         [string]$ExpectedReviewHash = '',
+        [string]$BlueprintPath = '',
+        [string]$OutputPath = '',
+        [string]$Drive = '',
+        [string]$Role = '',
+        [switch]$ConfirmCreate,
         [Alias('?')][switch]$Help
     )
     $commandKey = [string]$Command
@@ -79,6 +84,21 @@ function Invoke-Whinset {
         if ($Stage -notin @('Auto','WindowsBase','Development')) { throw 'Stage must be Auto, WindowsBase or Development.' }
         if ($MaxAttempts -lt 1 -or $MaxAttempts -gt 5) { throw 'MaxAttempts must be between 1 and 5.' }
         if ($InstallTimeoutSeconds -lt 30 -or $InstallTimeoutSeconds -gt 14400) { throw 'InstallTimeoutSeconds must be between 30 and 14400.' }
+        if ($commandKey -eq 'workspace' -and !$Help) {
+            if ($PlanOnly) { $Topic='plan' }
+            foreach ($name in $PSBoundParameters.Keys) {
+                if ($name -notin @('Command','Topic','BlueprintPath','OutputPath','Drive','Role','ConfirmCreate','ExpectedReviewHash','Json','EventsPath','PlanOnly','Verbose','ErrorAction')) {
+                    throw "Unsupported workspace parameter: $name"
+                }
+            }
+            $report=Invoke-WhinsetWorkspace -Action $Topic -BlueprintPath $BlueprintPath -OutputPath $OutputPath -Drive $Drive -Role $Role -ConfirmCreate:$ConfirmCreate -ExpectedReviewHash $ExpectedReviewHash
+            $exitCode=[int]$report.ExitCode
+            if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value $report -Depth 20) }
+            else { Write-WhinsetWorkspaceReport $report }
+            $global:LASTEXITCODE=$exitCode
+            return
+        }
+        if ($BlueprintPath -or $OutputPath -or $Drive -or $Role -or $ConfirmCreate) { throw 'Use workspace for directory blueprints.' }
         if ($PSBoundParameters.ContainsKey('ExpectedReviewHash') -and
             ($commandKey -ne 'apply' -or $ExpectedReviewHash -cnotmatch '\A[0-9a-f]{64}\z' -or -not $AcceptAgreements -or 'WUTNet' -in $Package)) {
             throw 'ExpectedReviewHash requires apply -AcceptAgreements and a valid review digest for core packages.'
@@ -293,7 +313,7 @@ function Invoke-Whinset {
             else { $session.Value.Errors.Add([pscustomobject]@{Time=[DateTimeOffset]::Now.ToString('o');Message=$_.Exception.Message;Stack=[string]$_.ScriptStackTrace;Position=[string]$_.InvocationInfo.PositionMessage;Category=[string]$_.FullyQualifiedErrorId}) }
         }
         if ($commandKey -eq 'doctor') { $exitCode = [int]$script:WhinsetExitCodes.Unhealthy }
-        elseif ($commandKey -in @('help','plan','resolve','apply','recover','storage','genesis','migration','cancel','contract')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
+        elseif ($commandKey -in @('help','plan','resolve','apply','recover','storage','workspace','genesis','migration','cancel','contract')) { $exitCode = [int]$script:WhinsetExitCodes.InvalidInput }
         else { $exitCode = [int]$script:WhinsetExitCodes.OperationFailed }
         if ($Json) { Write-Output (ConvertTo-WhinsetJson -Value ([ordered]@{ Ok=$false; Command=$commandKey; ExitCode=$exitCode; Error=$_.Exception.Message; ErrorDetails=(ConvertTo-WhinsetErrorDetails -ErrorRecord $_) }) -Depth 12) }
         else { [Console]::Error.WriteLine("whinset: $($_.Exception.Message)") }

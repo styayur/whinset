@@ -94,6 +94,7 @@ try {
         $viewText = Get-Content -LiteralPath $viewPath -Raw -Encoding UTF8
         Assert ($viewText -notmatch 'Import-Module') 'View must not import Whinset.psm1 directly'
         Assert ($viewText.Contains('whinset.ps1')) 'View should reference whinset.ps1 CLI entrypoint'
+        Assert ($viewText.Contains('$script:UiTimer.Start()')) 'The stale-review timer must actually start'
         Assert ($viewText.Contains('events.jsonl')) 'View should tail the events.jsonl realtime protocol'
         $modelText = Get-Content -LiteralPath $modelPath -Raw -Encoding UTF8
         Assert ($modelText -notmatch 'XamlReader|PresentationFramework') 'Model must stay free of WPF dependencies'
@@ -357,7 +358,9 @@ try {
         Assert ($headers.Count -eq 5)
         Assert (($headers -join ',') -like '1*Select*,2*Review*,3*Deploy*,4*Result*,Settings*')
         $aux = $window.FindName('SettingsTabs')
-        Assert (($aux.Items.Header -join ',') -like 'Recovery*,Overview*,Storage*,Configuration*')
+        Assert (($aux.Items.Header -join ',') -like 'Recovery*,Overview*,Storage*,Workspace*,Configuration*')
+        Assert ($window.FindName('WorkspaceDrive').SelectedIndex -eq -1)
+        Assert (!$window.FindName('InitializeBtn').IsEnabled)
         $resultText = [string]$window.FindName('ResultBannerText').Text
         Assert ($resultText -match 'Not run' -and $resultText -match '尚未执行') "Initial Result banner must be honest: $resultText"
         $recoveryText = [string]$window.FindName('RecoveryBannerText').Text

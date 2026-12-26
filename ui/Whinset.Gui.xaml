@@ -355,6 +355,54 @@
                     </DataGrid>
                 </DockPanel></ScrollViewer>
             </TabItem>
+            <TabItem Header="Workspace|工作空间" x:Name="WorkspaceTab">
+                <DockPanel x:Name="WorkspacePanel" Margin="12">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <ComboBox x:Name="WorkspaceDrive" Width="176" Padding="6,5" DisplayMemberPath="Display" AutomationProperties.Name="Volume"/>
+                        <Button x:Name="DiscoverBtn" Content="Refresh|刷新磁盘" Margin="6,0,16,0"/>
+                        <ComboBox x:Name="WorkspaceRole" Width="138" Padding="6,5" AutomationProperties.Name="Directory role">
+                            <ComboBoxItem Content="Workspace|工作环境" Tag="Workspace"/>
+                            <ComboBoxItem Content="Personal|个人资料" Tag="Personal"/>
+                            <ComboBoxItem Content="Library|知识资源" Tag="Library"/>
+                            <ComboBoxItem Content="Archive|长期归档" Tag="Archive"/>
+                            <ComboBoxItem Content="Backup|备份资料" Tag="Backup"/>
+                            <ComboBoxItem Content="Scratch|临时工作" Tag="Scratch"/>
+                        </ComboBox>
+                        <Button x:Name="AddRoleBtn" Content="Add layout|添加布局" Margin="6,0"/>
+                        <Button x:Name="RemoveRowBtn" Content="Remove from draft|移出草稿"/>
+                    </WrapPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button x:Name="ReadBlueprintBtn" Content="Import blueprint|导入蓝图"/>
+                        <Button x:Name="WriteBlueprintBtn" Content="Export blueprint|导出蓝图" Margin="6,0"/>
+                        <Button x:Name="SnapshotBtn" Content="Export snapshot|导出环境快照" Margin="0,0,12,0"/>
+                        <TextBlock Text="Edit paths in the table. Only folders are created.|双击修改路径，只会创建目录。" VerticalAlignment="Center" Foreground="#556760"/>
+                    </WrapPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                        <Button x:Name="InitializeBtn" DockPanel.Dock="Right" IsEnabled="False" Content="Initialize…|确认初始化…" Style="{StaticResource PrimaryBtn}" Padding="16,8"/>
+                        <Button x:Name="PreviewBtn" DockPanel.Dock="Right" Content="Preview|预览" Margin="8,0"/>
+                        <TextBlock x:Name="WorkspaceMessage" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#315B50" Text="Choose a drive and a role or import a blueprint.|请选择磁盘与用途，或导入蓝图。"/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2.6*"/></Grid.ColumnDefinitions>
+                        <TreeView x:Name="WorkspaceTree" AutomationProperties.Name="Directory preview" BorderThickness="0" Padding="8" Margin="0,0,10,0"/>
+                        <DataGrid x:Name="WorkspaceGrid" Grid.Column="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  CanUserSortColumns="False" GridLinesVisibility="None" HeadersVisibility="Column" RowHeight="35"
+                                  Background="White" AlternatingRowBackground="#F3F6F2" BorderThickness="0" SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="✓" Width="44">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><CheckBox IsChecked="{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Path}" HorizontalAlignment="Center"/></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Role|用途" Binding="{Binding Role}" IsReadOnly="True" Width="100"/>
+                                <DataGridTextColumn Header="Path|目录" Binding="{Binding Path,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" Width="*" MinWidth="150"/>
+                                <DataGridCheckBoxColumn Header="Optional|可选" Binding="{Binding Optional,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" Width="76"/>
+                                <DataGridTextColumn Header="State|状态" Binding="{Binding State}" IsReadOnly="True" Width="126"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
             <TabItem Header="Configuration|配置">
                 <DockPanel Margin="8">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,10">

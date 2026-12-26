@@ -11,7 +11,7 @@ param(
     [ArgumentCompleter({
         param($commandName,$parameterName,$wordToComplete,$commandAst,$fakeBoundParameters)
         $word = if ($null -eq $wordToComplete) { '' } else { [string]$wordToComplete }
-        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','storage','install-cli','version','foundation','update','genesis','migration','cancel','contract')) {
+        foreach ($candidate in @('help','plan','apply','status','doctor','resolve','recover','storage','workspace','install-cli','version','foundation','update','genesis','migration','cancel','contract')) {
             if (-not $word -or $candidate -like "$word*") { [System.Management.Automation.CompletionResult]::new($candidate,$candidate,[System.Management.Automation.CompletionResultType]::ParameterValue,$candidate) }
         }
     })]
@@ -107,6 +107,11 @@ param(
     [switch]$Retry,
     [string]$EventsPath = '',
     [string]$ExpectedReviewHash = '',
+    [string]$BlueprintPath = '',
+    [string]$OutputPath = '',
+    [string]$Drive = '',
+    [string]$Role = '',
+    [switch]$ConfirmCreate,
     [Alias('?')][switch]$Help
 )
 $ErrorActionPreference = 'Stop'
@@ -119,7 +124,9 @@ $code=2
 $priorProgress=$env:WHINSET_PROGRESS
 try {
     . (Join-Path $PSScriptRoot 'scripts\Session-Log.ps1')
-    $context=Start-WhinsetSessionLog -SourceRoot $PSScriptRoot -Purpose ('cli:' + $Command) -Quiet:$Json
+    if ($Command -ne 'workspace' -or ($Topic -eq 'apply' -and $ConfirmCreate -and !$PlanOnly)) {
+        $context=Start-WhinsetSessionLog -SourceRoot $PSScriptRoot -Purpose ('cli:' + $Command) -Quiet:$Json
+    }
     if ($Json) { $env:WHINSET_PROGRESS='0' } else { $env:WHINSET_PROGRESS='1' }
     Import-Module (Join-Path $PSScriptRoot 'src\Whinset.psd1') -Force -ErrorAction Stop
     # Preserve which settings were explicitly supplied, including switch:$false.

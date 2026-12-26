@@ -33,6 +33,9 @@ jobs:
       - name: GUI model and XAML on Windows PowerShell 5.1
         shell: powershell
         run: ./tests/Run-GuiTests.ps1
+      - name: Workspace safety and snapshot
+        shell: powershell
+        run: ./tests/Run-WorkspaceTests.ps1
       - name: Beta security, reliability and extended suites on Windows PowerShell 5.1
         shell: powershell
         run: |
@@ -74,6 +77,9 @@ jobs:
       - name: GUI model and XAML on PowerShell 7
         shell: pwsh
         run: ./tests/Run-GuiTests.ps1
+      - name: Workspace safety and snapshot
+        shell: pwsh
+        run: ./tests/Run-WorkspaceTests.ps1
       - name: Beta security, reliability and extended suites on PowerShell 7
         shell: pwsh
         run: |

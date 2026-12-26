@@ -62,7 +62,7 @@ $script:Ops = @()
 $script:OpCounter = 0
 $script:OpTempRoot = Join-Path (Join-Path ([IO.Path]::GetTempPath()) 'Whinset-Gui') 'ops'
 $script:DraftDir = Join-Path (Join-Path ([IO.Path]::GetTempPath()) 'Whinset-Gui') 'drafts'
-$script:OpTimeoutSec = @{ 'inventory'=720; 'version' = 60; 'doctor' = 180; 'plan' = 300; 'status' = 120; 'cancel' = 90; 'recover-inspect' = 120; 'storage-inspect' = 180; 'storage-validate' = 180; 'storage-save' = 180; 'storage-defaults' = 120 }
+$script:OpTimeoutSec = @{ 'workspace'=720; 'inventory'=720; 'version' = 60; 'doctor' = 180; 'plan' = 300; 'status' = 120; 'cancel' = 90; 'recover-inspect' = 120; 'storage-inspect' = 180; 'storage-validate' = 180; 'storage-save' = 180; 'storage-defaults' = 120 }
 $script:OpButtons = @{
     'inventory'        = @('ScanBtn')
     'plan'             = @('ReviewBtn')
@@ -80,7 +80,7 @@ $xamlText = [IO.File]::ReadAllText((Join-Path $uiRoot 'Whinset.Gui.xaml'), (New-
 $window = [System.Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xamlText)))
 
 $script:Ui = @{}
-foreach ($name in @('SettingsTabs','PlanDetails','CopyBtn','ScanBtn','ScanText','LoadPresetBtn','SaveMineBtn','AddProfileBtn','ProfileBox','LanguageBtn','RecoveryNotice','InfoBtn','AdvancedBox','MainTabs','VersionText','EnvStatusText','StatusText','DoctorGrid','PackageGrid','SearchBox','FilterBox','EmptySelectText','SelectCountText','DefaultBtn','ClearSelBtn','ExportPresetBtn','NextToReviewBtn','ReviewBtn','NextToExecuteBtn','PlanInfoText','PlanGrid','BlockersText','StorageSummaryText','StorageTargetText','StorageIssueText','StorageReloadBtn','StorageValidateBtn','StorageSaveBtn','StorageRevertBtn','StorageDefaultsBtn','StorageDriveBox','StorageRerootBtn','StorageRoleBox','StoragePathBox','StorageApplyPathBtn','RootsGrid','DisksGrid','RefreshDrivesBtn','ImportBtn','ExportBtn','SettingsText','OpenSettingsFileBtn','StartBtn','CancelBtn','OpenRunFolderBtn','RunProgressBar','ExecSummaryText','ElevationBannerText','EventListBox','ResultBannerText','ResultSummaryText','ContractGrid','ResultDetailText','StatusRefreshBtn','RecoverInspectBtn','RecoverRefreshBtn','RecoverRetryBtn','RecoveryBannerText','RecoveryDetailText','PendingGrid','OpenRecoveryRunFolderBtn','ExportResultBtn','OpenResultRunFolderBtn')) {
+foreach ($name in @('WorkspaceTab','WorkspacePanel','WorkspaceDrive','DiscoverBtn','WorkspaceRole','AddRoleBtn','RemoveRowBtn','ReadBlueprintBtn','WriteBlueprintBtn','SnapshotBtn','InitializeBtn','PreviewBtn','WorkspaceMessage','WorkspaceTree','WorkspaceGrid','SettingsTabs','PlanDetails','CopyBtn','ScanBtn','ScanText','LoadPresetBtn','SaveMineBtn','AddProfileBtn','ProfileBox','LanguageBtn','RecoveryNotice','InfoBtn','AdvancedBox','MainTabs','VersionText','EnvStatusText','StatusText','DoctorGrid','PackageGrid','SearchBox','FilterBox','EmptySelectText','SelectCountText','DefaultBtn','ClearSelBtn','ExportPresetBtn','NextToReviewBtn','ReviewBtn','NextToExecuteBtn','PlanInfoText','PlanGrid','BlockersText','StorageSummaryText','StorageTargetText','StorageIssueText','StorageReloadBtn','StorageValidateBtn','StorageSaveBtn','StorageRevertBtn','StorageDefaultsBtn','StorageDriveBox','StorageRerootBtn','StorageRoleBox','StoragePathBox','StorageApplyPathBtn','RootsGrid','DisksGrid','RefreshDrivesBtn','ImportBtn','ExportBtn','SettingsText','OpenSettingsFileBtn','StartBtn','CancelBtn','OpenRunFolderBtn','RunProgressBar','ExecSummaryText','ElevationBannerText','EventListBox','ResultBannerText','ResultSummaryText','ContractGrid','ResultDetailText','StatusRefreshBtn','RecoverInspectBtn','RecoverRefreshBtn','RecoverRetryBtn','RecoveryBannerText','RecoveryDetailText','PendingGrid','OpenRecoveryRunFolderBtn','ExportResultBtn','OpenResultRunFolderBtn')) {
     $script:Ui[$name] = $window.FindName($name)
     if ($null -eq $script:Ui[$name]) { throw "XAML control missing: $name" }
 }
@@ -241,18 +241,6 @@ function Complete-WhinsetGuiOperation {
 }
 
 # ---------- selection and plan state ----------
-function Find-VisualCheckBoxes($root) {
-    $found = @()
-    if ($null -eq $root) { return $found }
-    $count = [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($root)
-    for ($i = 0; $i -lt $count; $i++) {
-        $child = [System.Windows.Media.VisualTreeHelper]::GetChild($root, $i)
-        if ($child -is [System.Windows.Controls.CheckBox]) { $found += $child }
-        $found += Find-VisualCheckBoxes $child
-    }
-    return $found
-}
-
 function Get-SelectionSignature {
     param([string[]]$Keys = @((Get-SelectedKeys)))
     $stamp = ''
@@ -272,7 +260,11 @@ function Update-SelectCountOnly {
 
 function Update-SettingsView {
     $path = $script:SettingsPath
-    $settings = Get-WhinsetGuiSettings -Path $path
+    try { $settings = Get-WhinsetGuiSettings -Path $path }
+    catch {
+        $script:Ui.SettingsText.Text = Get-Label 'Settings could not be read.' '无法读取配置。'
+        return
+    }
     if ($null -eq $settings) {
         $script:Ui.SettingsText.Text = "$(Get-Label Settings 配置文件)`n$path"
     } else {
@@ -614,6 +606,10 @@ function Complete-StorageRead {
     foreach ($key in $draft.Keys) { $script:StorageLoaded[$key] = $draft[$key] }
     $script:StorageEditable = [bool]$report.Editable
     $script:StorageTargetPath = [string]$report.TargetPath
+    if ($report.TargetPath -and $report.TargetPath -ine $script:SettingsPath) {
+        $script:SettingsPath=$report.TargetPath
+        Update-SettingsView
+    }
     Update-StorageGrid
     $script:Ui.StorageTargetText.Text = $report.TargetPath + '  (' + $report.TargetSource + ')'
     $script:Ui.StorageSummaryText.Text = $report.Layout + '  ·  ' + (Get-Label 'Volume verified' '卷已验证') + ' ' + $report.VolumesVerified
@@ -1160,14 +1156,7 @@ $script:RunTimer.Add_Tick({
 $script:UiTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:UiTimer.Interval = [TimeSpan]::FromMilliseconds(500)
 $script:UiTimer.Add_Tick({
-    foreach ($cb in (Find-VisualCheckBoxes $script:Ui.PackageGrid)) {
-        $dc = $cb.DataContext
-        if ($null -ne $dc -and $dc.PSObject.Properties['Key']) {
-            $key = [string]$dc.Key
-            if ($script:PackageRows.ContainsKey($key)) { $script:PackageRows[$key].IsChecked = [bool]$cb.IsChecked }
-            $script:CheckedKeys[$key] = [bool]$cb.IsChecked
-        }
-    }
+    # Selection checkboxes now update the persistent row directly on every toggle.
     Update-SelectCountOnly
     Update-StartButtonState
     Update-StorageActionButtons
@@ -1176,7 +1165,13 @@ $script:UiTimer.Add_Tick({
     }
 })
 
+$script:UiTimer.Start()
 $window.Add_Closing({
+    if ($script:WorkspaceBusy -and $script:WorkspaceAction -eq 'apply') {
+        $_.Cancel=$true
+        Set-Status (Get-Label 'Waiting for directory results…' '请等待目录初始化结果…')
+        return
+    }
     $script:RunTimer.IsEnabled = $false
     $script:UiTimer.IsEnabled = $false
     $script:OpTimer.IsEnabled = $false
@@ -1186,6 +1181,8 @@ $window.Add_Closing({
         if (-not $op.Done) { try { $op.Process.Kill() } catch { } }
     }
 })
+
+. (Join-Path $uiRoot 'Whinset.Gui.Workspace.ps1')
 
 # ---------- initial load ----------
 $script:Catalog = Get-WhinsetGuiCatalog -Path (Join-Path $root 'config\packages.json')
