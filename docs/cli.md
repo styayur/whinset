@@ -1,5 +1,9 @@
 # Whinset CLI
 
+## Topology 工作空间
+
+`workspace inspect|plan|validate|apply|export|import|snapshot` 支持 `-Json`。无参数仅列盘，指定 `-BlueprintPath` 默认预览，显式执行另需 `-ExpectedReviewHash` 和 `-ConfirmCreate`。[完整示例和状态](workspace.md)
+
 ## Habitation 审阅一致性
 
 `plan -Json` 增加 `ReviewHash`。脚本可在人工审阅后对相同参数的 `apply` 添加 `-ExpectedReviewHash <ReviewHash> -AcceptAgreements`。只用于核心软件操作。执行重新取证，比较目录、选择、卷绑定、环境身份、观测、操作、摘要与警告，不含新会话随机编号。变化或阻断时退出 2，须重新审阅。不会用该值替代可信 PlanHash 或提权验证。CLI 原调用方式仍可用。
@@ -28,7 +32,7 @@ CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；�
 
 `whinset.ps1 help` 或 `whinset.ps1 help <主题>` 支持的主题完整列表：
 
-`plan`、`apply`、`status`、`doctor`、`resolve`、`recover`、`storage`、`install-cli`、`version`、`foundation`、`update`、`genesis`、`migration`、`security`、`cancel`、`contract`、`events`、`exit-codes`、`automation`。
+`plan`、`apply`、`status`、`doctor`、`resolve`、`recover`、`storage`、`workspace`、`install-cli`、`version`、`foundation`、`update`、`genesis`、`migration`、`security`、`cancel`、`contract`、`events`、`exit-codes`、`automation`。
 
 任意命令也支持 `-Help`（别名 `-?`）。传入未知帮助主题（例如 `help nonexistent-topic`）会作为无效输入退出并返回退出码 **2**。
 
@@ -45,6 +49,7 @@ CLI 是命令行接口。以下命令在解压目录的 PowerShell 中运行；�
 | `plan` | 查看普通软件计划；`-Offline` 生成离线模板 |
 | `apply` | 准备安装服务，检查当前环境并执行所选项目 |
 | `status` / `recover` | 查看状态与恢复建议；`recover -Retry` 接续同版本任务 |
+| `workspace` | 独立目录蓝图与观测快照 |
 | `storage` | 读取、校验并保存受管存储设置（3.0.0-beta.2 起，见下文） |
 | `cancel` | 协作式取消：写入取消标记，不再调度新操作；不强制结束安装器进程 |
 | `contract` | 查询接口契约版本、命令、事件名、逐项状态与退出码 |

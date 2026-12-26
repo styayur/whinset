@@ -57,3 +57,7 @@ GUI（`ui/Whinset.Gui.ps1`）以当前普通账户运行，自身不申请常驻
 ## 取消与事件通道（2.6.0）
 
 取消是协作式的：`whinset cancel` 只写运行目录内的 `cancellation.json` 标记文件，不结束任何安装器进程、不执行任何命令。事件通道（`-EventsPath <目录>\events.jsonl`）只向调用方明确指定的路径追加 JSON 行；文件名必须为 `events.jsonl`，写入失败不影响运行。事件是观察数据，不是控制指令，Whinset 不解析或执行事件文件中的任何内容。
+
+## Workspace directory boundary
+
+Blueprint data is validated against a field allowlist. A live volume and disk identity digest, path components, protected roots and every existing ancestor are checked before creation. A new consent digest is required after changes. Win32 directory handles use OPEN_REPARSE_POINT with no delete sharing and absolute volume GUID paths. A failed step may leave created parents in place. Inspect before retrying. No privileged worker is used. Snapshot paths and software lists are private even after filtering. See [workspace](workspace.md).

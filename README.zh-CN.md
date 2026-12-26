@@ -1,104 +1,38 @@
 ﻿# Whinset
 
-**Whinset — Windows Workspace Provisioning System（Windows 工作区供应系统）**：确定性 Windows 11 部署计划、精确软件包标识与同账户一次 UAC 协同执行。复用已验证的软件，补齐缺项——不是包管理器前端，也不是系统“优化器”。
+新装或重装 Windows 11 后，用 Whinset 找回熟悉的软件、开发环境和工作目录。它先检测已有软件，保留能复用的安装。支持自定义位置的软件优先使用非系统盘。
 
-[下载完整 ZIP](https://github.com/styayur/whinset/releases/latest) · [English](README.md)
+[稳定版下载](https://github.com/styayur/whinset/releases/latest) · [English](README.md) · [官网](https://styayur.github.io/whinset/)
 
-## 快速开始
+## 从新电脑开始
 
-### 系统要求
+1. 完成 Windows 初始设置，准备 Windows PowerShell 5.1、WinGet 1.8 或更高版本、网络和一块长期可用的非系统 NTFS 卷。先备份重要数据。
+2. 日常使用推荐稳定版 **v2.6.0**。下载完整的 `Whinset-v2.6.0.zip`，解压到保留目录。双击 `Run.bat`，按 **2** 自选软件，按 **Q** 退出。
+3. 核对选择再按回车部署。机器级操作按提示使用同一账户批准 UAC。按 **3** 查看日志。安装器返回成功后仍需验证实际结果。
 
-| 项目 | 要求 |
-| --- | --- |
-| 操作系统 | Windows 11（桌面环境，完成 OOBE 后运行） |
-| PowerShell | Windows 自带 PowerShell 5.1，无需要求 PowerShell 7 |
-| 包管理器 | WinGet 1.8+；缺失时可自动准备 Microsoft App Installer，或按提示从 Microsoft Store 安装 |
-| 存储 | 持久数据使用非系统 NTFS 卷（默认 `D:`） |
-| 网络 | 安装时在线访问软件源；E 盘离线材料为可选来源 |
+## 用图形界面恢复工作环境
 
-### 三步运行
+以下两版是**公开预发布**。下载对应完整包，使用 `Get-FileHash` 对照 `SHA256SUMS.txt`。单独解压，双击 `Whinset-GUI.cmd`。这两个版本尚未签名，真实部署验收[仍在延期](https://github.com/styayur/whinset/issues/44)。
 
-1. 从 [最新 Release](https://github.com/styayur/whinset/releases/latest) 下载完整 ZIP，例如 `Whinset-v2.6.0.zip`，解压到一个**会长期保留**的目录，如 `D:\setup\whinset-2.6.0`。
-2. 双击 `Run.bat`。
-3. 按提示操作：按回车安装 / 整理当前选择；输入 `2` 自选软件；输入 `3` 查看日志；输入 `Q` 退出。需要机器级权限时，按 Windows 的 UAC 提示授权。
+| 版本 | 使用场景 | ZIP |
+| --- | --- | --- |
+| [Habitation · v3.0.0-rc.1](https://github.com/styayur/whinset/releases/tag/v3.0.0-rc.1) | 选择软件并审阅部署计划 | `Whinset-v3.0.0-rc.1.zip` |
+| [Topology · v3.1.0-beta.1](https://github.com/styayur/whinset/releases/tag/v3.1.0-beta.1) | 包含上述功能，另有目录蓝图与环境快照 | `Whinset-v3.1.0-beta.1-windows.zip` |
 
-### 稳定版与预发布版本
+叠加基础、开发、AI 或工程环境，手动调整勾选。使用“保存为我的环境”记住选择，或导出纯软件预设带到下一台机器。导入只改变勾选。进入审阅页后自动生成计划，核对操作、路径和权限，确认后再部署。结果页可查看失败原因、打开日志或复制脱敏统计。
 
-- **稳定版 Latest —— `v2.6.0`（推荐日常使用）**：从 [最新 Release](https://github.com/styayur/whinset/releases/latest) 下载 `Whinset-v2.6.0.zip`，解压后双击 `Run.bat`。
-- **[候选预发布 Habitation v3.0.0-rc.1](https://github.com/styayur/whinset/releases/tag/v3.0.0-rc.1)** 尚未签名。用 `SHA256SUMS.txt` 核对 `Whinset-v3.0.0-rc.1.zip` 后单独解压，双击 `Whinset-GUI.cmd`。叠加预设后审阅自动生成的计划，确认部署，再查看结果。导入预设只改变勾选。升级后请重新生成计划。[验收矩阵](docs/acceptance/windows-v3.0.0-rc.1.json) · [延期项目](https://github.com/styayur/whinset/issues/44)
+## 初始化非系统盘目录
 
-主界面示例：
-
-```text
-Whinset 2.6.0
-软件：D:\apps    缓存：D:\cache
-当前选择：Notepad3, SevenZip, Git, GitHubCLI, fnm, uv
-  1  安装 / 整理当前选择（回车）    2  自选软件    3  查看日志    Q  退出
-保留已有软件，补齐缺项。
-```
-
-再次运行不是机械重放旧命令，而是重新检查当前机器状态：已安装且可验证的软件保留，缺失的才安排安装。
-
-### 日志
-
-每次运行使用独立时间戳目录：
-
-```text
-D:\data\whinset\logs\20261208-232144-0ef37ca0\
-    session.log    # 人类可读：启动、菜单、进度、安装器输出、错误详情
-    result.json    # 结构化：总体状态、退出码、逐项结果、阶段、恢复信息
-```
-
-遇到问题时，先移除个人信息，再把本次运行的 `session.log` 和 `result.json` 一并提供。
+Topology 中打开 **设置 → 工作空间**。选择磁盘和用途，添加布局，双击路径修改名称或取消勾选。预览操作，确认后仅创建缺少的目录和父目录。可以单独初始化，无需选择软件。目录冲突或磁盘身份变化时，请重新检查蓝图。不会自动迁移文件、重定向 Windows 用户目录或改动分区。[目录示例与 CLI](docs/workspace.md)
 
 ## 存储模型
 
-默认 `config/genesis.json` 使用 SplitRoots 布局：
-
-| 角色 | 默认路径 | 用途 |
-| --- | --- | --- |
-| Apps | `D:\apps` | 普通软件本体 |
-| Runtime | `D:\apps\runtimes` | Python、Node 等受管运行环境 |
-| Tools | `D:\apps\tools` | 开发工具、命令入口 |
-| Data | `D:\data` | 应用长期数据 |
-| State | `D:\data\whinset` | 配置、状态、日志与报告 |
-| Cache | `D:\cache` | uv、pip、npm、Conda 等缓存 |
-| Artifacts | `D:\cache\whinset\artifacts` | 下载与离线安装材料 |
-| Temp | `D:\temp\whinset` | 任务临时文件 |
-| Projects | `D:\work` | 用户项目工作区 |
-| Cli | `D:\apps\whinset` | 可选的 Whinset CLI 入口 |
-
-边界说明：
-
-- 软件目录与 Whinset 状态目录分离；把状态写入 `D:\data\whinset` 不会把软件装进该目录。
-- `D:\apps` 可以已有 Clash Verge、Geek 等软件；`D:\user`、`D:\driver` 在 `ProtectedPaths` 中受保护。
-- 不对共享父目录递归设置权限，不删除未知内容；重解析点 / 符号链接等路径重定向会被拒绝。
-- 分目录模式不仅保存盘符，还绑定卷身份；D 盘缺失或被替换时相关操作停止，不静默回退到 C 盘。
-- E 盘只作为可断开的安装材料、备份与归档来源（`RequiredForDailyUse=false`），日常软件、代理、项目、运行环境和日志不依赖 E 盘常连。
-- C 盘策略是“可控路径尽量不用 C”，不是整机零写入；Windows、WinGet 元数据和不支持迁移厂商组件仍可能写入系统盘。
+默认应用目录为 `D:\apps`，状态目录为 `D:\data\whinset`，缓存位于 `D:\cache`。D 盘仅为示例。软件部署以经过验证的存储配置为准。可选归档盘可以离线。工作空间蓝图与软件存储设置分开管理。
 
 ## 风险与边界
 
-- 仅从软件厂商或 WinGet 官方源获取安装材料；下载校验不匹配时不会关闭哈希或签名验证。
-- 不自动卸载已有软件，不自动删除用户文件，不对整个共享目录递归重设 ACL。
-- 不承诺所有安装器都服从指定安装目录；不支持自定义位置的软件使用厂商正常方式，路径可能记录为 `Unknown` 或 `OutsidePolicy`。
-- 不自动重启 Windows；需要重启的项目会记录并等待用户完成重启。
-- 不承诺通用自动回滚；第三方安装器可能改变服务、注册表、PATH、启动项等系统状态，恢复需按具体软件处理。
-- 需要管理员权限时只使用 Windows 原生 UAC，不收集或保存管理员密码，不支持不同用户凭据执行原用户任务。
-- 安装阶段准备与桌面接续能力不等于完整的 WinPE/OOBE 自动装机认证。
+第三方安装器可能改动服务、启动项、注册表和 PATH，也可能写入系统盘。没有通用自动回滚。Whinset 不自动卸载软件、清除用户文件或强制重启。分享日志或快照前请检查个人路径与软件清单。升级请保留旧目录，解压到新目录，重新审阅计划。旧版运行需要恢复时使用原版本。
 
-## 文档
+[图形界面](docs/gui.md) · [命令行](docs/cli.md) · [配置](docs/configuration.md) · [诊断与恢复](docs/recovery.md) · [架构](docs/script-boundaries.md) · [Agent](docs/agent-automation.md) · [安全模型](docs/security-model.md) · [验证](VALIDATION.md) · [变更记录](CHANGELOG.md)
 
-- [验证记录](VALIDATION.md)
-
-- [开发文档（中文）](Whinset-Development-Document.zh-CN.md)：架构、存储模型、安装机制、验证与验收记录
-- [版本说明](docs/releases)：各版本变化、验证范围与未运行项目
-- [变更日志](CHANGELOG.md)
-- [安全模型](docs/security-model.md)
-- [CLI 参考](docs/cli.md)
-- [配置参考](docs/configuration.md)
-- [GUI 指南](docs/gui.md) · [安装可靠性审计](docs/install-reliability.md) · [Agent 与自动化集成](docs/agent-automation.md)
-
-## 许可证
-
-[MIT](LICENSE) © 2026 styayur。第三方软件仍受其各自许可证约束；本仓库不分发第三方安装包。
+[MIT](LICENSE) © 2026 styayur。第三方软件保留各自许可证，发行包不分发第三方安装器。

@@ -1,4 +1,6 @@
-# Whinset GUI · Habitation
+# Whinset GUI · Habitation / Topology
+
+Topology 新增 **设置 → 工作空间**。[目录蓝图与快照 / Workspace guide](workspace.md)。软件选择与目录预览各自确认。
 
 Windows 11 上将完整 ZIP 解压到独立文件夹，以普通用户双击 `Whinset-GUI.cmd`。默认跟随 Windows 界面语言，右上角可切换本次会话语言。按 Tab 移动焦点、空格勾选、Ctrl+Tab 切换标签。点 i 查看说明。
 
@@ -9,7 +11,7 @@ Windows 11 上将完整 ZIP 解压到独立文件夹，以普通用户双击 `Wh
 
 设置包含只读环境检查、恢复、存储和完整配置。启动后如有待恢复项会显示入口。重启后先复查，重试须确认，同版本可信计划才可继续。存储只在保存时写入，保留 .bak，绝不自动迁移数据或改用系统盘。详见[配置](configuration.md)和[恢复](recovery.md)。
 
-软件预设只包含 `{"SchemaVersion":1,"Packages":["Git","uv"]}`。导入替换勾选，不执行。个人预设在设置文件旁的 `my-environment.json`，完整机器配置仍通过设置导入导出。beta.2 旧式预设含 Storage，是完整配置，导入前请核对磁盘。
+软件预设只包含 `{"SchemaVersion":1,"Packages":["Git","uv"]}`。导入替换勾选，不执行。个人预设使用启动时 GUI 设置路径旁的 `my-environment.json`，完整机器配置仍通过设置导入导出。beta.2 旧式预设含 Storage，是完整配置，导入前请核对磁盘。
 
 ## English
 

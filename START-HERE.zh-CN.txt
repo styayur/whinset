@@ -1,7 +1,7 @@
-﻿Whinset 3.0.0-rc.1
+﻿Whinset 3.1.0-beta.1
 
-1. 将完整 ZIP 解压到 D 盘的新目录，例如 D:\setup\whinset-3.0.0-rc.1。
-2. 双击 Run.bat。
+1. 将完整 ZIP 解压到 D 盘的新目录，例如 D:\setup\whinset-3.1.0-beta.1。
+2. 双击 Run.bat。仅初始化目录时请直接打开 Whinset-GUI.cmd → 设置 → 工作空间，详见 docs/workspace.md。
 3. 按回车安装 / 整理当前选择；输入 2 可自选软件；输入 3 可查看日志。
 4. 需要管理员权限时，按 Windows 的 UAC 提示授权。
 5. 预发布图形界面：双击 Whinset-GUI.cmd（普通权限运行，仅存在于包含 ui/ 的版本；详情见 docs/gui.md）。

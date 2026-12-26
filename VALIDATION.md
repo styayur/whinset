@@ -1,3 +1,9 @@
+# Topology · v3.1.0-beta.1
+
+[双引擎、真实临时目录、WPF 与官网验证](docs/acceptance/evidence/3.1.0-beta.1/verification.md) · [验收矩阵](docs/acceptance/windows-v3.1.0-beta.1.json)
+
+本次为未签名 Beta，StableEligible=false。真实软件部署、UAC 等延期项仍见 #44。以下保留此前版本的历史记录。
+
 # Habitation · v3.0.0-rc.1
 
 [双引擎回归与原生窗口验证](docs/acceptance/evidence/3.0.0-rc.1/verification.md) · [验收矩阵](docs/acceptance/windows-v3.0.0-rc.1.json) · [延期项 #44](https://github.com/styayur/whinset/issues/44)

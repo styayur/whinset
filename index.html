@@ -2,84 +2,85 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light only">
-<title>Whinset — Windows Workspace Provisioning System</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Whinset helps you restore a familiar workspace on Windows 11.">
+<title>Whinset · Windows 11</title>
 <style>
-:root{color-scheme:light only;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.65;background:#F7F8FA;color:#1A1F2B}
+:root{color-scheme:light;--paper:#f8faf6;--ink:#243632;--muted:#52675e;--line:#d4ded6;--accent:#315b50}
 *{box-sizing:border-box}
-body{margin:0;background:#F7F8FA;color:#1A1F2B}
-main{max-width:1040px;margin:0 auto;padding:56px 24px 72px}
-.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6B7280;font-weight:600}
-h1{font-size:38px;line-height:1.18;margin:10px 0 14px;letter-spacing:-.02em}
-.lead{max-width:760px;color:#4B5563;font-size:17px;margin:0 0 36px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
-.card{background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;padding:24px}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#EFF6FF;color:#1D4ED8}
-.tag.beta{background:#FFF7ED;color:#C2410C}
-h2{font-size:22px;margin:12px 0 8px}
-.muted{color:#6B7280;font-size:14px}
-ul{padding-left:20px;margin:12px 0}
-li{margin:5px 0}
-a{color:#2563EB;text-decoration:none}
-a:hover{text-decoration:underline}
-.btn{display:inline-block;background:#2563EB;color:#FFFFFF;padding:9px 16px;border-radius:8px;font-weight:600;font-size:14px;margin:6px 8px 0 0}
-.btn.secondary{background:#FFFFFF;color:#1F2937;border:1px solid #D1D5DB}
-.btn:hover{text-decoration:none;opacity:.94}
-code{font-family:Consolas,"SFMono-Regular",monospace;background:#F3F4F6;padding:2px 6px;border-radius:4px;font-size:.9em}
-section{margin-top:44px}
-.shot{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:16px}
-figure{margin:0;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:10px}
-figure img{width:100%;height:auto;border-radius:6px;border:1px solid #F3F4F6;display:block}
-figcaption{font-size:13px;color:#6B7280;margin-top:8px}
-.note{font-size:13px;color:#6B7280;border-top:1px solid #E5E7EB;margin-top:40px;padding-top:20px}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 'Segoe UI','Microsoft YaHei UI',sans-serif}
+main,nav,footer{max-width:1120px;margin:auto;padding:0 32px}
+nav,footer,.actions{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+nav{padding-block:24px}
+strong{margin-right:auto;font-size:22px;font-weight:650}
+a,button{color:var(--accent);text-underline-offset:5px}
+button{font:inherit;border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer;background:transparent}
+section{padding:54px 0;border-top:1px solid var(--line)}
+.hero{padding:64px 0 76px;display:grid;grid-template-columns:1fr 1.15fr;gap:48px;align-items:center}
+h1,h2,h3{line-height:1.26;font-weight:600;margin:0}
+h1{font-size:clamp(34px,4.2vw,56px);letter-spacing:-.03em}
+.hero>*,.cols>*{min-width:0;overflow-wrap:anywhere}h2{font-size:30px}h3{font-size:20px}
+p{color:var(--muted);max-width:62ch;margin:14px 0}
+.actions{margin-top:26px;gap:16px}
+.primary{background:var(--accent);color:white;border-radius:7px;padding:11px 18px;text-decoration:none;font-weight:600}
+.primary:hover{background:#23453b}
+img{width:100%;height:auto;display:block;border-radius:8px;border:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:28px}
+small{display:block;color:var(--muted);font-size:14px;margin-top:14px}
+ol{padding-left:1.5em;margin:0}li{padding:0 0 12px 4px}
+li::marker{color:var(--accent);font-weight:bold}
+footer{padding-block:26px 60px;border-top:1px solid var(--line);font-size:14px}
+html[lang=en] [lang=zh-CN],html[lang=zh-CN] [lang=en]{display:none}
+@media(max-width:800px){main,nav,footer{padding-inline:20px}.hero,.cols{grid-template-columns:minmax(0,1fr);gap:24px}.hero,section{padding:32px 0}nav{gap:12px}strong{font-size:19px}.actions{gap:12px}}
+@media(max-width:420px){nav a:first-of-type{display:none}h1{font-size:30px}}
 </style>
 </head>
 <body>
+<nav><strong>Whinset</strong><a href="#start"><span lang="zh-CN">开始使用</span><span lang="en">Get started</span></a><a href="#preview"><span lang="zh-CN">预发布</span><span lang="en">Previews</span></a><button id="locale" type="button">English</button></nav>
 <main>
-  <div class="eyebrow">Whinset · Windows Workspace Provisioning System · MIT</div>
-  <h1>Windows 11 工作区供应系统</h1>
-  <p class="lead">确定性 Windows 11 部署计划、精确软件包标识与一次 UAC 协同执行。Whinset 在部署前检查已安装软件、优先使用非系统盘，并通过同账户 UAC 完成需要管理员权限的步骤——它不是包管理器前端，也不是系统“优化器”。</p>
-
-  <div class="grid">
-    <div class="card">
-      <span class="tag">Stable · Latest 稳定正式版</span>
-      <h2>Whinset v2.6.0</h2>
-      <p class="muted">日常使用的推荐版本。GitHub <code>Latest</code> 指针始终指向稳定正式版。</p>
-      <ul>
-        <li>统一执行契约（10 种逐项状态）与 JSONL 实时事件协议</li>
-        <li>协作式取消，不强杀安装器；<code>Run.bat</code> 菜单与 CLI 成熟入口</li>
-        <li>发布资产：<code>Whinset-v2.6.0.zip</code>、<code>beatwin.txt</code>、<code>SHA256SUMS.txt</code>、<code>acceptance-matrix.json</code>（无独立 <code>.ps1</code> 资产）</li>
-      </ul>
-      <a class="btn" href="https://github.com/styayur/whinset/releases/latest">下载稳定版 v2.6.0</a>
-      <a class="btn secondary" href="https://github.com/styayur/whinset/blob/v2.6.0/README.md">v2.6.0 说明</a>
-    </div>
-
-    <div class="card">
-      <span class="tag beta">RC · 候选预发布</span>
-      <h2>Whinset v3.0.0-rc.1 — Habitation</h2>
-      <p>叠加软件预设，检查部署计划，确认后再安装。设置集中管理存储、配置与恢复。</p>
-      <p>核对 SHA256SUMS.txt 后解压 Whinset-v3.0.0-rc.1.zip，双击 Whinset-GUI.cmd。尚未签名，真实安装与重启等验收延期。</p>
-      <a class="btn" href="https://github.com/styayur/whinset/releases/tag/v3.0.0-rc.1">获取候选预发布</a>
-    </div>
-  </div>
-
-  <section>
-    <h2>选择软件</h2>
-    <img style="max-width:100%" src="docs/assets/gui-habitation.png" alt="Habitation 软件与预设"/>
-  </section>
-
-  <section class="card">
-    <h2>快速入口</h2>
-    <ul>
-      <li>稳定版使用指南（v2.6.0）：<a href="https://github.com/styayur/whinset/blob/v2.6.0/README.md">README</a> · <a href="https://github.com/styayur/whinset/blob/v2.6.0/README.zh-CN.md">中文说明</a></li>
-      <li>候选版图形界面指南：<a href="https://github.com/styayur/whinset/blob/v3.0.0-rc.1/docs/gui.md">docs/gui.md</a></li>
-      <li>安装可靠性审计：<a href="https://github.com/styayur/whinset/blob/v3.0.0-rc.1/docs/install-reliability.md">docs/install-reliability.md</a> · Agent 自动化：<a href="https://github.com/styayur/whinset/blob/v3.0.0-rc.1/docs/agent-automation.md">docs/agent-automation.md</a></li>
-      <li>源码与全部 Release：<a href="https://github.com/styayur/whinset">github.com/styayur/whinset</a></li>
-    </ul>
-  </section>
-
-  <p class="note">Whinset is MIT-licensed. Third-party installers retain their own licenses and are never bundled inside Whinset archives. Beta releases are pre-releases and never overwrite published tags or assets. 3.0 周期已于 2026-12-26 收口：v3.0.0-rc.1 为最后公开预发布，v2.6.0 保持稳定推荐地位；验收矩阵中标记 NOT RUN 的 8 项实机验收（真实安装、UAC 点击、干净机、重启续跑等）如实列出，未取证前不记为通过，集中跟踪于 <a href="https://github.com/styayur/whinset/issues/44">Issue #44</a>。</p>
+<section class="hero">
+<div>
+<h1 lang="zh-CN">新装 Windows，<br>找回工作空间。</h1>
+<h1 lang="en">A familiar workspace on a fresh PC.</h1>
+<p lang="zh-CN">Whinset 帮你在 Windows 11 上检查已有软件，保留可复用的安装，按你的选择补齐缺项。支持自定义位置的软件优先使用非系统盘。</p>
+<p lang="en">Whinset checks what’s already on your Windows 11 PC, keeps verified installations and installs what you choose. Supported software can live on a non-system drive.</p>
+<div class="actions"><a class="primary" href="https://github.com/styayur/whinset/releases/latest"><span lang="zh-CN">下载稳定版</span><span lang="en">Get stable</span> v2.6.0</a><a href="#preview"><span lang="zh-CN">试用图形界面</span><span lang="en">Try the GUI</span></a></div>
+<small lang="zh-CN">稳定版使用 Run.bat 或命令行。图为预发布界面。</small><small lang="en">Stable uses Run.bat or the CLI. The GUI shown is a preview.</small>
+</div>
+<a href="docs/assets/gui-habitation.png"><img src="docs/assets/gui-habitation.png" alt="Habitation · 软件选择 / Software selection"></a>
+</section>
+<section id="start">
+<h2 lang="zh-CN">第一次使用</h2><h2 lang="en">On a new machine</h2>
+<div class="cols">
+<ol lang="zh-CN"><li>完成 Windows 11 初始设置，准备 WinGet 1.8 以上版本和一块可用的非系统 NTFS 卷。</li><li>下载稳定版完整 ZIP，解压到保留目录。双击 Run.bat，输入 2 选择软件。</li><li>核对后按回车，必要时使用同一账户批准 UAC。输入 3 查看日志。</li></ol>
+<ol lang="en"><li>Finish Windows setup. Have WinGet 1.8 or later and a persistent non-system NTFS drive ready.</li><li>Extract the full stable ZIP. Open Run.bat and press 2 to select software.</li><li>Review before pressing Enter. Use the same account for UAC if prompted. Press 3 for logs.</li></ol>
+<div><h3 lang="zh-CN">提前备份重要资料</h3><h3 lang="en">Back up important files first</h3>
+<p lang="zh-CN">第三方安装器可能改动服务、启动项或 PATH。部分安装器仍需写入系统盘。没有通用回滚，重启由你决定。</p>
+<p lang="en">Installers may change services, startup entries or PATH and may write to the system drive. There is no universal rollback. You decide when to restart.</p></div>
+</div>
+</section>
+<section id="preview">
+<h2 lang="zh-CN">公开预发布</h2><h2 lang="en">Public previews</h2>
+<p lang="zh-CN">两版均未签名，实机装机验收延期。核对 SHA256SUMS.txt 后单独解压，打开 Whinset-GUI.cmd。</p>
+<p lang="en">Both builds are unsigned. Real deployment acceptance is pending. Verify SHA256SUMS.txt, extract separately and open Whinset-GUI.cmd.</p>
+<div class="cols">
+<div><h3>Habitation</h3><p lang="zh-CN">导入保存的软件选择，叠加开发或 AI 环境。审阅自动生成的计划，确认后部署，结果页查看验证与复用情况。</p>
+<p lang="en">Import your selection and add developer or AI tools. Review the automatic plan, confirm deployment and see what was verified or reused.</p>
+<a href="https://github.com/styayur/whinset/releases/tag/v3.0.0-rc.1">v3.0.0-rc.1 ↗</a>
+<h3 style="margin-top:28px">Topology</h3>
+<p lang="zh-CN">设置 → 工作空间。选盘、添加用途、编辑目录并预览。确认后只创建缺少的目录，无需安装软件。</p>
+<p lang="en">Open Settings → Workspace. Pick a drive and role, edit folders and preview. Confirm to create missing directories without installing software.</p>
+<a href="https://github.com/styayur/whinset/releases/tag/v3.1.0-beta.1">v3.1.0-beta.1 ↗</a></div>
+<a href="docs/assets/gui-topology.png"><img src="docs/assets/gui-topology.png" alt="Topology · 目录预览 / Directory preview"></a>
+</div>
+</section>
 </main>
+<footer><a href="https://github.com/styayur/whinset">GitHub</a><a href="https://github.com/styayur/whinset/blob/main/docs/workspace.md">Workspace</a><a href="https://github.com/styayur/whinset/blob/main/docs/cli.md">CLI</a><a href="https://github.com/styayur/whinset/blob/main/docs/agent-automation.md">Agent</a><a href="https://github.com/styayur/whinset/blob/main/docs/recovery.md"><span lang="zh-CN">诊断与恢复</span><span lang="en">Recovery</span></a><a href="https://github.com/styayur/whinset/blob/main/CHANGELOG.md"><span lang="zh-CN">变更记录</span><span lang="en">Changes</span></a></footer>
+<script>
+const locale=document.getElementById('locale');
+function language(zh){document.documentElement.lang=zh?'zh-CN':'en';locale.textContent=zh?'English':'简体中文'}
+language(navigator.language.startsWith('zh'));
+locale.onclick=()=>language(document.documentElement.lang==='en');
+</script>
 </body>
 </html>

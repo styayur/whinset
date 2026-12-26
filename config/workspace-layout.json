@@ -1,0 +1,37 @@
+{
+  "Workspace": [
+    "apps\\runtimes",
+    "apps\\tools",
+    "apps\\portable",
+    "data\\whinset",
+    "data\\appdata",
+    "work\\projects",
+    "work\\repositories"
+  ],
+  "Personal": [
+    "personal\\documents",
+    "personal\\downloads",
+    "personal\\media"
+  ],
+  "Library": [
+    "library\\books",
+    "library\\papers",
+    "library\\datasets"
+  ],
+  "Archive": [
+    "archive\\projects",
+    "archive\\documents",
+    "archive\\media",
+    "setup\\whinset",
+    "setup\\installers",
+    "setup\\drivers"
+  ],
+  "Backup": [
+    "backup\\settings",
+    "backup\\snapshots"
+  ],
+  "Scratch": [
+    "cache",
+    "temp"
+  ]
+}
