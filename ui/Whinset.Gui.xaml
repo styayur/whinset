@@ -189,7 +189,7 @@
                         <Button x:Name="StatusRefreshBtn" Content="Status 状态查询（只读）" Padding="10,5"/>
                         <Button x:Name="RecoverInspectBtn" Content="Recover inspect 恢复检查（只读）" Padding="10,5" Margin="8,0,0,0"/>
                         <Button x:Name="ExportResultBtn" Content="Export result 导出结果" Padding="10,5" Margin="8,0,0,0"/>
-                        <Button x:Name="OpenResultRunFolderBtn" Content="Open run folder 运行目录" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="OpenResultRunFolderBtn" Content="Open run folder 打开运行目录" Padding="10,5" Margin="8,0,0,0"/>
                     </StackPanel>
                     <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="12" Margin="0,0,0,8" DockPanel.Dock="Top">
                         <StackPanel>
@@ -218,7 +218,7 @@
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,10">
                         <Button x:Name="RecoverRefreshBtn" Content="Re-detect 重新检测（只读）" Padding="10,5" ToolTip="后台执行 whinset recover -Json：只读检测最近运行的待恢复项与重启要求"/>
                         <Button x:Name="RecoverRetryBtn" Content="Retry 确认并重试（recover -Retry）" Padding="10,5" Margin="8,0,0,0" IsEnabled="False" Style="{StaticResource WarnBtn}" ToolTip="先 Re-detect 查看待恢复项；重试使用已校验的保存计划，可能触发一次 UAC。与当前版本不兼容时请改为重新生成计划"/>
-                        <Button x:Name="OpenRecoveryRunFolderBtn" Content="Open run folder 运行目录" Padding="10,5" Margin="8,0,0,0"/>
+                        <Button x:Name="OpenRecoveryRunFolderBtn" Content="Open run folder 打开运行目录" Padding="10,5" Margin="8,0,0,0"/>
                     </StackPanel>
                     <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="1" Padding="12" Margin="0,0,0,8" DockPanel.Dock="Top">
                         <TextBlock x:Name="RecoveryBannerText" TextWrapping="Wrap" FontWeight="SemiBold" Text="尚未检测恢复状态 Not checked yet。检测为只读；重试须经此页确认，Whinset 不会强制结束正在运行的安装器。"/>

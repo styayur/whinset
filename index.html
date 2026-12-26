@@ -58,7 +58,7 @@ figcaption{font-size:13px;color:#6B7280;margin-top:8px}
     <div class="card">
       <span class="tag beta">Beta · Prerelease 预发布（非 Latest）</span>
       <h2>Whinset v3.0.0-beta.2 — Consolidation</h2>
-      <p class="muted">3.0 路线第四个公开预发布（前序为 beta.1 Orchestration）。<strong>不会取代 v2.6.0 Latest。</strong></p>
+      <p class="muted">3.0 路线第四个公开预发布（前序为 beta.1 Orchestration），也是 3.0 周期的<strong>最后一个公开预发布</strong>（2026-12-26 周期收口，项目进入低频维护）。<strong>不会取代 v2.6.0 Latest。</strong></p>
       <ul>
         <li>GUI 全部 CLI 调用改为后台子进程异步引擎：不阻塞界面、按类去重、超时如实终止并显示，计划随配置/选择变更自动作废</li>
         <li>Storage 页可编辑：草稿校验与 plan/apply 同源（实时卷身份、绝不静默回退 C 盘），确认后仅替换 Storage 段、原子写入保留 <code>.bak</code></li>
@@ -93,7 +93,7 @@ figcaption{font-size:13px;color:#6B7280;margin-top:8px}
     </ul>
   </section>
 
-  <p class="note">Whinset is MIT-licensed. Third-party installers retain their own licenses and are never bundled inside Whinset archives. Beta releases are pre-releases and never overwrite published tags or assets.</p>
+  <p class="note">Whinset is MIT-licensed. Third-party installers retain their own licenses and are never bundled inside Whinset archives. Beta releases are pre-releases and never overwrite published tags or assets. 3.0 周期已于 2026-12-26 收口：v3.0.0-beta.2 为最后公开预发布，v2.6.0 保持稳定推荐地位；验收矩阵中标记 NOT RUN 的 8 项实机验收（真实安装、UAC 点击、干净机、重启续跑等）如实列出，未取证前不记为通过，集中跟踪于 <a href="https://github.com/styayur/whinset/issues/44">Issue #44</a>。</p>
 </main>
 </body>
 </html>

@@ -1,5 +1,7 @@
 # Whinset 3.0.0-beta.2 验证记录（Prerelease — Consolidation）
 
+> **3.0 开发周期收口（2026-12-26）**：`v3.0.0-beta.2` 是 3.0 路线**最后一个公开预发布**；稳定推荐版本仍为 `v2.6.0`（Latest），本项目进入低频维护阶段，不再规划新预发布或短期功能版本。收口提交在本机 Windows 11（10.0.26300）对全部 12 个测试套件在 Windows PowerShell 5.1 与 PowerShell 7 双引擎复跑通过（结果见 [3.0 周期收口复核](#30-周期收口复核2026-12-26)）；验收矩阵中 8 项 NOT RUN 实机验收（W1–W8）归并至长期维护 Issue [#44](https://github.com/styayur/whinset/issues/44)，本文件下方各节继续作为 beta.2 发行时的完整验证证据保留。
+
 本版是 3.0 路线的第四个公开预发布，基于 `v2.6.0`（稳定 Latest）与 `v3.0.0-beta.1`（Orchestration）完成 GUI 整合巩固：全部 CLI 调用改为后台子进程异步引擎、Storage 页升级为可编辑并安全保存、新增独立恢复页，并定向整改 beta.1 安装可靠性剩余限制。既有 CLI、`Run.bat`、计划 schema 3、状态 schema 1、执行契约 `ContractVersion 1` 与事件协议 `EventProtocolVersion 1` 保持不变；新增 `whinset storage` 只读/写入动词沿用同一 JSON 信封约定。稳定版验证记录见 [v2.6.0 标签](https://github.com/styayur/whinset/blob/v2.6.0/VALIDATION.md)，上一预发布记录见 [v3.0.0-beta.1 标签](https://github.com/styayur/whinset/blob/v3.0.0-beta.1/VALIDATION.md)。
 
 ## 源码、版本与权限边界检查
@@ -65,5 +67,28 @@
 - 逐跳重定向拒绝与 `Content-Range` 边界拒绝的可复现网络测试（不为测试在生产代码开注入缝；最终文件仍由固定 SHA-256 兜底）。
 
 其他已知限制：beta.1/alpha.1 保存的计划不能在 beta.2 重放（版本门，需重新 `plan`）；瞬时状态文本可被后续后台读取覆盖（持久证据以计划状态与落盘文件为准）。安装可靠性剩余限制见 `docs/install-reliability.md`。
+
+## 3.0 周期收口复核（2026-12-26）
+
+3.0 开发周期于 2026-12-26 收口：`v3.0.0-beta.2` 确认为本周期最后一个公开预发布，不再新增预发布或短期功能版本；稳定推荐版本保持 `v2.6.0`（Latest 指针不变）。收口变更仅涉及文档与清理（README 双语、本文件、`CHANGELOG.md`、`index.html`、`START-HERE.zh-CN.txt` 版本引用修正、`release-staging/` 构建残留删除），不改动任何 `src/`、`ui/`、`config/`、`scripts/` 或测试代码；8 项 NOT RUN 实机验收（W1–W8）归并至长期维护 Issue #44。
+
+收口提交在本机 Windows 11（10.0.26300）对全部 12 个测试套件在双引擎复跑，均退出码 0，与 beta.2 发行记录逐项一致：
+
+| 套件 | Windows PowerShell 5.1 | PowerShell 7.7.0 |
+| --- | --- | --- |
+| `tests/Run-Tests.ps1` | 30 通过 / 0 失败 | 30 通过 / 0 失败 |
+| `tests/Run-WhinsetTests.ps1` | 29 通过 / 0 失败 / 0 跳过 | 29 通过 / 0 失败 / 0 跳过 |
+| `tests/Run-ContractTests.ps1` | 15 通过 / 0 失败 / 0 跳过 | 15 通过 / 0 失败 / 0 跳过 |
+| `tests/Run-HardeningTests.ps1` | 27 通过 / 0 失败 / 0 未运行 | 27 通过 / 0 失败 / 0 未运行 |
+| `tests/Run-ShellTests.ps1` | 13 通过 / 0 失败 | 13 通过 / 0 失败 |
+| `tests/Run-GuiTests.ps1` | 33 通过 / 0 失败 / 0 跳过 | 33 通过 / 0 失败 / 0 跳过 |
+| `tests/Run-GenesisSecurityTests.ps1` | 20 项检查通过 / 退出码 0 | 20 项检查通过 / 退出码 0 |
+| `tests/Run-ExecutionRegressionTests.ps1` | 18 通过 / 0 失败 | 18 通过 / 0 失败 |
+| `tests/Run-PackageRulesTests.ps1` | 14 通过 / 0 失败 | 14 通过 / 0 失败 |
+| `tests/Run-GenesisStorageTests.ps1` | 42 通过 / 0 失败 | 42 通过 / 0 失败 |
+| `tests/Run-BetaSecurityTests.ps1` | 23 通过 / 0 失败 | 23 通过 / 0 失败 |
+| `tests/Run-BetaReliabilityTests.ps1` | 18 通过 / 0 失败 | 18 通过 / 0 失败 |
+
+`Run-DisposablePackageTest.ps1` 本地不运行，由 CI `disposable-integration.yml` 验证。实机 NOT RUN 项不因收口而改变状态。
 
 <!-- Native auto-merge validation, 2026-12-18. -->

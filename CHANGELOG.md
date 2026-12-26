@@ -4,9 +4,10 @@
 
 ## [未发布]
 
-- 扩大真实 Windows PowerShell 5.1 / PowerShell 7、WinGet、UAC 与重启验收覆盖。
-- 验证 Sysinternals Range 续传在断网、ETag 变化、服务器忽略 Range、ZIP 损坏和签名失败分支下的行为。
-- 在干净 Windows 11 与已有软件混合环境验证安装器、原生安装位置与同用户 UAC。
+- **3.0 开发周期收口（2026-12-26）**：3.0 路线以 `v3.0.0-beta.2` 为**最后一个公开预发布**完成收敛；稳定推荐版本仍为 `v2.6.0`（Latest）。项目进入低频维护阶段，不再规划 Alpha/Beta/RC 或短期功能版本。
+- 清理过期构建残留（`release-staging/` 目录，含 v2.0.0-rc.2 时代旧 `SECURITY.md` 副本）；修正快速开始文案 `START-HERE.zh-CN.txt` 的过期 beta.1 版本引用。
+- README（双语）、项目页 `index.html` 与验证记录同步“3.0 周期收口、低频维护”状态说明。
+- 验收矩阵中 8 项 NOT RUN 实机验收（真实安装、UAC 点击、干净机、重启续跑、热插拔换卷、代码签名、网络分支测试）归并至长期维护 Issue [#44](https://github.com/styayur/whinset/issues/44) 集中跟踪。
 
 ## [3.0.0-beta.2] - 2026-12-25（Prerelease）
 
@@ -236,7 +237,7 @@
 
 - 形成 workstation provisioning system（工作站部署系统）。
 
-[未发布]: https://github.com/styayur/whinset/compare/v3.0.0-beta.1...HEAD
+[未发布]: https://github.com/styayur/whinset/compare/v3.0.0-beta.2...HEAD
 [3.0.0-beta.1]: https://github.com/styayur/whinset/releases/tag/v3.0.0-beta.1
 [3.0.0-alpha.1]: https://github.com/styayur/whinset/releases/tag/v3.0.0-alpha.1
 [2.6.0]: https://github.com/styayur/whinset/releases/tag/v2.6.0
